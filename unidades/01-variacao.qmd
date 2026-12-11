@@ -65,6 +65,9 @@ def um(v, d=0):
 
 def lista(valores, d=3):
     return "; ".join(mm(v, d) for v in valores)
+
+if "ojs_define" in globals():  # only defined when rendering HTML
+    ojs_define(lie=LIE, lse=LSE)
 ```
 
 ::: {.callout-note appearance="simple"}
@@ -91,7 +94,7 @@ Marina prefere olhar os dados antes de concluir qualquer coisa. Ela separa `{pyt
 ```{python}
 #| label: fig-dez-eixos
 #| fig-cap: "Diâmetro dos dez primeiros eixos medidos no turno A. Nenhum par de eixos vizinhos tem o mesmo diâmetro."
-#| fig-alt: "Gráfico de pontos com os diâmetros dos eixos 1 a 10 do turno A, todos entre 24,995 e 25,014 mm, espalhados acima e abaixo da linha do valor nominal de 25,000 mm."
+#| fig-alt: "Gráfico de pontos com os diâmetros dos dez primeiros eixos do turno A, cada um com seu valor anotado, espalhados acima e abaixo da linha do valor nominal."
 F.dez_eixos(); plt.show()
 ```
 
@@ -125,8 +128,8 @@ Um processo que opera apenas com causas comuns é chamado de **estável** ou **s
 
 ```{python}
 #| label: fig-causas
-#| fig-cap: "Ilustração com dados simulados. À esquerda, um processo sujeito só a causas comuns: os valores oscilam em torno de um mesmo centro, sem padrão. À direita, o mesmo processo depois de uma causa especial (a partir do eixo 26): o centro muda de patamar."
-#| fig-alt: "Dois gráficos de sequência lado a lado com 40 eixos cada. No da esquerda, os pontos oscilam em torno de 25,00 mm sem padrão. No da direita, os 25 primeiros pontos são iguais aos da esquerda e, a partir do eixo 26, todos sobem cerca de 0,02 mm, numa faixa destacada com a nota 'troca de pastilha mal ajustada'."
+#| fig-cap: "Ilustração com dados simulados. À esquerda, um processo sujeito só a causas comuns: os valores oscilam em torno de um mesmo centro, sem padrão. À direita, o mesmo processo depois de uma causa especial (faixa destacada): o centro muda de patamar."
+#| fig-alt: "Dois gráficos de sequência lado a lado. No da esquerda, os pontos oscilam em torno de um mesmo centro, sem padrão. No da direita, os primeiros pontos são iguais aos da esquerda e, a partir de certo eixo, todos sobem de patamar, numa faixa destacada com a nota 'troca de pastilha mal ajustada'."
 F.causas_comuns_especiais(); plt.show()
 ```
 
@@ -176,8 +179,8 @@ Um **histograma** divide a faixa de valores em intervalos de mesma largura (as c
 
 ```{python}
 #| label: fig-histogramas
-#| fig-cap: "Histogramas do diâmetro dos eixos de cada turno, com classes de 0,005 mm. As linhas tracejadas marcam os limites inferior (LIE) e superior (LSE) de especificação."
-#| fig-alt: "Dois histogramas, um acima do outro, com o mesmo eixo horizontal de 24,94 a 25,07 mm. O do turno A, em azul, é estreito e centrado em 25,000 mm, longe dos dois limites. O do turno B, em laranja, está deslocado para a direita, com média 25,014 mm, é mais largo e tem um eixo além do limite superior."
+#| fig-cap: "Histogramas do diâmetro dos eixos de cada turno. As linhas tracejadas marcam os limites inferior (LIE) e superior (LSE) de especificação."
+#| fig-alt: "Dois histogramas, um acima do outro, com o mesmo eixo horizontal. O do turno A, em azul, é estreito e centrado no valor nominal, longe dos dois limites. O do turno B, em laranja, está deslocado para a direita, é mais largo e tem um eixo além do limite superior."
 F.histogramas(); plt.show()
 ```
 
@@ -194,8 +197,8 @@ O histograma perde uma informação importante: a **ordem** em que os eixos fora
 
 ```{python}
 #| label: fig-sequencia
-#| fig-cap: "Gráfico de sequência dos 120 eixos medidos, na ordem de medição. As linhas contínuas são as medianas de cada turno; as tracejadas, os limites de especificação. O eixo fora da especificação está circulado."
-#| fig-alt: "Gráfico de pontos ligados por linhas, com o número do eixo de 1 a 120 no eixo horizontal e o diâmetro no vertical. Os eixos 1 a 60, do turno A, em azul, oscilam em torno de 25,001 mm. Os eixos 61 a 120, do turno B, em laranja, oscilam em torno de 25,015 mm, com mais espalhamento. O eixo 115, com 25,061 mm, está acima do limite superior de 25,050 mm e aparece circulado."
+#| fig-cap: "Gráfico de sequência de todos os eixos medidos, na ordem de medição. As linhas contínuas são as medianas de cada turno; as tracejadas, os limites de especificação. O eixo fora da especificação está circulado."
+#| fig-alt: "Gráfico de pontos ligados por linhas, com o número do eixo no eixo horizontal e o diâmetro no vertical. Os eixos do turno A, em azul, oscilam em torno de sua mediana. Os do turno B, em laranja, oscilam em torno de uma mediana mais alta, com mais espalhamento. Um eixo do turno B está acima do limite superior e aparece circulado."
 F.sequencia(); plt.show()
 ```
 
@@ -217,7 +220,7 @@ Uma propriedade da normal é muito usada no CEP: a fração dos valores que fica
 ```{python}
 #| label: fig-normal
 #| fig-cap: "Distribuição normal e as frações da população dentro de $\\mu \\pm 1\\sigma$, $\\mu \\pm 2\\sigma$ e $\\mu \\pm 3\\sigma$."
-#| fig-alt: "Curva normal em forma de sino com três faixas sombreadas em tons de azul. Setas indicam que 68,27% dos valores ficam entre μ − σ e μ + σ, 95,45% entre μ − 2σ e μ + 2σ, e 99,73% entre μ − 3σ e μ + 3σ."
+#| fig-alt: "Curva normal em forma de sino com três faixas sombreadas em tons de azul. Setas indicam a fração dos valores que fica a até um, dois e três desvios-padrão da média."
 F.curva_normal(); plt.show()
 ```
 
@@ -250,7 +253,7 @@ Um processo produz peças fora da especificação quando a voz do processo não 
 ```{python}
 #| label: fig-especificacao
 #| fig-cap: "Curvas normais ajustadas aos dados de cada turno, comparadas com a faixa de especificação (em cinza). As barras abaixo do eixo mostram a variação natural de cada turno (média ± 3s). A área sombreada à direita do LSE é a fração estimada de eixos do turno B acima da especificação."
-#| fig-alt: "Duas curvas normais sobre uma faixa cinza entre o LIE, 24,95 mm, e o LSE, 25,05 mm. A curva azul do turno A é estreita e fica inteira dentro da faixa. A curva laranja do turno B é mais larga, deslocada para a direita, e sua cauda ultrapassa o LSE, com essa área sombreada. Abaixo, a barra azul de média ± 3s do turno A cabe na faixa; a barra laranja do turno B ultrapassa o LSE."
+#| fig-alt: "Duas curvas normais sobre uma faixa cinza entre o LIE e o LSE. A curva azul do turno A é estreita e fica inteira dentro da faixa. A curva laranja do turno B é mais larga, deslocada para a direita, e sua cauda ultrapassa o LSE, com essa área sombreada. Abaixo, a barra azul de média ± 3s do turno A cabe na faixa; a barra laranja do turno B ultrapassa o LSE."
 F.especificacao_vs_processo(); plt.show()
 ```
 
@@ -349,9 +352,8 @@ Mexa nos controles e veja como a **posição** (média) e a **dispersão** (desv
 
 ```{ojs}
 //| echo: false
+// lie and lse (specification limits, mm) come from the Python setup cell via ojs_define.
 fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas})
-lie = 24.95
-lse = 25.05
 viewof mu = Inputs.range([24.980, 25.030], {value: 25.000, step: 0.001, label: "Média do processo (mm)"})
 viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)"})
 viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
