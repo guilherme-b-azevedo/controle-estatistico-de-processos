@@ -3,6 +3,7 @@ project:
   output-dir: _book
   resources:
     - dados/*.csv
+    - planilhas/*.xlsx
 
 lang: pt-BR
 language:
@@ -38,6 +39,7 @@ execute:
 format:
   html:
     theme: cosmo
+    css: styles.css
     toc: true
     toc-title: "Nesta página"
     number-depth: 2
