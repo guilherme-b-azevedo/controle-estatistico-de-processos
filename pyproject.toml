@@ -1,0 +1,27 @@
+[project]
+name = "cep"
+version = "0.1.0"
+description = "Dataset generator and helpers for the course 'Controle Estatístico de Processos' (Engenharia com Dados)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.0"]
+
+[project.scripts]
+gerar-dados = "cep.datasets:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+# What Quarto needs to execute the Python cells at build time.
+site = ["ipykernel>=6", "nbclient>=0.10", "nbformat>=5.10", "jupyter-core>=5", "pyyaml>=6"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cep"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
