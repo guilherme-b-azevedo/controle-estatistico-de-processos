@@ -28,7 +28,8 @@ fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, max
 lie = 24.95
 lse = 25.05
 viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
-viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)", format: x => fmt(x, 3)})
+viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)"})
+md`Desvio-padrão escolhido: **${fmt(sigma, 3)} mm**`
 ```
 
 ```{ojs}
