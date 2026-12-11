@@ -20,7 +20,7 @@ Esta unidade ainda não foi publicada. Por enquanto, a página mostra a estrutur
 ## Simulação
 
 ::: {.content-visible when-format="html"}
-**Prévia.** Mexa nos controles e veja como a dispersão do processo muda a quantidade de eixos fora da especificação. A versão completa desta simulação chega com a unidade.
+**Prévia.** Mexa nos controles e veja como a dispersão do processo muda a quantidade de eixos fora da especificação. O desvio-padrão está em micrômetros (1 µm = 0,001 mm). A versão completa desta simulação chega com a unidade.
 
 ```{ojs}
 //| echo: false
@@ -28,7 +28,8 @@ fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, max
 lie = 24.95
 lse = 25.05
 viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
-viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)", format: x => fmt(x, 3)})
+viewof sigma_um = Inputs.range([5, 30], {value: 12, step: 1, label: "Desvio-padrão (µm)"})
+sigma = sigma_um / 1000
 ```
 
 ```{ojs}

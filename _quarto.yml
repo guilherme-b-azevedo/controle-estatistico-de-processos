@@ -5,6 +5,9 @@ project:
     - dados/*.csv
 
 lang: pt-BR
+language:
+  title-block-author-single: "Créditos"
+  title-block-author-plural: "Créditos"
 
 book:
   title: "Controle Estatístico de Processos"
