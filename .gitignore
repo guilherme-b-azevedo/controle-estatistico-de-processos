@@ -1,0 +1,17 @@
+# Quarto
+/.quarto/
+/_book/
+*_files/
+/.luarc.json
+**/*.quarto_ipynb
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
