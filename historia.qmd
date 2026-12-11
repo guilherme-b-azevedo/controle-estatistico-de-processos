@@ -1,0 +1,54 @@
+# A fábrica e os dados {.unnumbered}
+
+```{python}
+from cep import datasets as D
+from cep.fmt import br
+
+SITE = "https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/"
+REPO = "https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos"
+```
+
+::: {.callout-note appearance="simple"}
+A empresa, as pessoas e os dados deste curso são fictícios. Qualquer semelhança com casos reais é mera coincidência.
+:::
+
+## A Usinagem Horizonte
+
+A Usinagem Horizonte é uma pequena metalúrgica que fabrica eixos de aço para uma montadora de implementos agrícolas. Os eixos saem de uma linha de tornos CNC que trabalha em dois turnos, de segunda a sexta-feira: o turno A, das 6h às 14h, e o turno B, das 14h às 22h.
+
+A característica mais importante do eixo é o diâmetro do trecho onde a montadora encaixa uma bucha. O desenho do cliente pede `{python} br(D.NOMINAL_MM, 3)` mm, com tolerância de ±`{python} br(D.USL_MM - D.NOMINAL_MM, 3)` mm. Ou seja:
+
+- limite inferior de especificação (LIE): `{python} br(D.LSL_MM, 3)` mm;
+- limite superior de especificação (LSE): `{python} br(D.USL_MM, 3)` mm.
+
+O diâmetro é medido com um micrômetro digital de resolução 0,001 mm.
+
+## Quem está na história
+
+- **Marina**, engenheira de qualidade recém-contratada. É ela quem conduz as análises do curso.
+- **Rafael**, supervisor de produção. Conhece cada máquina da linha pelo barulho e desconfia de estatística, pelo menos até ver os primeiros gráficos.
+
+## O que acontece em cada unidade
+
+1. **Variação e por que ela importa.** A montadora reclama: algumas buchas não entram nos eixos. Marina mede `{python} D.U1_PER_SHIFT` eixos de cada turno e confirma que não existem dois eixos iguais. Quanto dessa variação é normal, e quanto não é?
+2. **Gráficos de controle para variáveis.** Marina passa a medir cinco eixos a cada hora e monta seus primeiros gráficos de controle. Numa versão especial do eixo, feita em lotes pequenos, só dá para medir um eixo por lote, e o gráfico precisa ser outro.
+3. **Gráficos de controle para atributos.** Riscos, rebarbas e marcas de ferramenta não se medem com micrômetro: contam-se. A inspeção visual registra quantos eixos saem com defeito a cada dia e quantos defeitos aparecem em amostras de dez eixos.
+4. **Capacidade do processo.** Depois das melhorias, o processo está estável. A montadora quer saber se ele é capaz de atender à especificação, e com que folga.
+
+## Os dados
+
+Todos os dados do curso são simulados com sementes fixas: quem executar o gerador obtém exatamente os mesmos números. Os arquivos estão em formato CSV, separados por vírgula e com ponto como separador decimal, o formato que a maioria dos programas de análise lê sem ajustes. As planilhas de cada unidade já trazem os dados prontos para uso.
+
+```{python}
+#| output: asis
+linhas = [
+    "| Unidade | Arquivo | Conteúdo | Linhas |",
+    "|:-:|---|---|--:|",
+]
+for ds in D.DATASETS:
+    n = len(ds.table()[1])
+    linhas.append(f"| {ds.unidade} | [`{ds.arquivo}`]({SITE}dados/{ds.arquivo}) | {ds.descricao} | {n} |")
+print("\n".join(linhas))
+print()
+print(f": Arquivos de dados do curso. O gerador está em [`cep/datasets.py`]({REPO}/blob/main/cep/datasets.py).")
+```

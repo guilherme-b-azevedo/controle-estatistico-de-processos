@@ -1,0 +1,77 @@
+# Apresentação {.unnumbered}
+
+Nenhum eixo sai do torno exatamente igual ao anterior. Este curso mostra como separar a variação que faz parte do processo daquela que pede uma ação, usando as ferramentas do controle estatístico de processos (CEP): gráficos de controle e índices de capacidade.
+
+O curso é gratuito e aberto. Tudo se passa em uma fábrica fictícia que usina eixos de aço: você acompanha a equipe de qualidade desde a primeira reclamação do cliente até a pergunta final, "o processo é capaz?". Cada unidade traz uma simulação para explorar no navegador, uma planilha pronta para Excel ou LibreOffice e, para quem programa, o mesmo cálculo em Python.
+
+::: {.callout-note}
+## Versão piloto em construção
+As quatro unidades serão publicadas aos poucos, uma por semana. Até lá, as páginas das unidades mostram só a estrutura.
+:::
+
+## Para quem é
+
+- Estudantes de engenharia (de produção, mecânica, química, de materiais e áreas afins) e de cursos técnicos da área industrial.
+- Profissionais de produção e de qualidade que querem entender, ou rever, o que está por trás dos gráficos de controle.
+- Saber calcular média e desvio-padrão ajuda, mas não é obrigatório: esses conceitos são retomados na Unidade 1.
+
+## Objetivos de aprendizagem
+
+Ao final do curso, você será capaz de:
+
+1. distinguir causas comuns e causas especiais de variação em um processo;
+2. construir e interpretar gráficos de controle para variáveis ($\bar{X}$-R e I-MR);
+3. construir e interpretar gráficos de controle para atributos (p e c);
+4. calcular e interpretar os índices de capacidade Cp e Cpk;
+5. aplicar essas ferramentas em uma planilha e, se quiser, em Python.
+
+## Unidades
+
+| Unidade | Tema | A pergunta da fábrica |
+|:-:|---|---|
+| 1 | [Variação e por que ela importa](unidades/01-variacao.qmd) | Por que os eixos não saem todos iguais? |
+| 2 | [Gráficos de controle para variáveis](unidades/02-graficos-variaveis.qmd) ($\bar{X}$-R e I-MR) | O processo mudou ou é só a variação de sempre? |
+| 3 | [Gráficos de controle para atributos](unidades/03-graficos-atributos.qmd) (p e c) | Os defeitos de superfície estão sob controle? |
+| 4 | [Capacidade do processo](unidades/04-capacidade.qmd) (Cp e Cpk) | O processo atende à especificação do cliente? |
+
+: {tbl-colwidths="[12,48,40]"}
+
+Antes de começar, conheça [a fábrica e os dados](historia.qmd) que acompanham todas as unidades.
+
+## Como cada unidade é organizada
+
+- Objetivos de aprendizagem
+- Texto, com exemplos resolvidos
+- Simulação interativa
+- Planilha para baixar
+- "Para quem programa": o mesmo cálculo em Python, em uma caixa opcional
+- Três questões de autoestudo
+- Cinco questões objetivas (incluindo asserção e razão), com gabarito comentado
+- Resumo
+
+## Como usar
+
+- **No navegador**, no celular ou no computador: leia o texto e explore as simulações, sem instalar nada.
+- **Em PDF**: o curso completo, para ler ou imprimir. As simulações ficam só na versão online.
+- **Em planilha**: cada unidade terá um arquivo .xlsx com fórmulas visíveis e sem macros, para usar no Excel ou no LibreOffice Calc.
+- **Em Python** (opcional): os dados estão em arquivos CSV, e o código que os gera está no [repositório do curso](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos).
+
+::: {.content-visible when-format="html"}
+[Baixar o curso em PDF](controle-estatistico-de-processos.pdf){.btn .btn-outline-primary}
+:::
+
+::: {.content-visible unless-format="html"}
+Versão online, com as simulações: <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>
+:::
+
+Sugestão de ritmo: uma unidade por semana.
+
+## Créditos e licença
+
+Curadoria e revisão técnica: **Guilherme B. Azevedo** · conteúdo produzido com apoio de IA.
+
+Os dados são simulados, e os números do texto são calculados por código a cada nova versão do curso.
+
+O texto está sob a licença [Creative Commons Atribuição 4.0 Internacional (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.pt-br), e o código, sob a [licença MIT](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/LICENSE). Você pode copiar, adaptar e usar o material, inclusive em aulas, desde que cite a fonte.
+
+Este é o Curso 1 da série **Engenharia com Dados**.

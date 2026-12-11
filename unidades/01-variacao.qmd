@@ -1,0 +1,83 @@
+# Variação e por que ela importa {#sec-variacao}
+
+::: {.callout-warning}
+## Em construção
+Esta unidade ainda não foi publicada. Por enquanto, a página mostra a estrutura que ela vai seguir.
+:::
+
+## Objetivos de aprendizagem
+
+*Em breve.*
+
+## Texto
+
+*Em breve.*
+
+## Exemplos resolvidos
+
+*Em breve.*
+
+## Simulação
+
+::: {.content-visible when-format="html"}
+**Prévia.** Mexa nos controles e veja como a dispersão do processo muda a quantidade de eixos fora da especificação. A versão completa desta simulação chega com a unidade.
+
+```{ojs}
+//| echo: false
+fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas})
+lie = 24.95
+lse = 25.05
+viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
+viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)", format: x => fmt(x, 3)})
+```
+
+```{ojs}
+//| echo: false
+diametros = {
+  const sortear = d3.randomNormal.source(d3.randomLcg(42))(25.0, sigma);
+  return Array.from({length: n}, () => sortear());
+}
+fora = diametros.filter(d => d < lie || d > lse).length
+Plot.plot({
+  height: 280,
+  marginLeft: 50,
+  x: {label: "Diâmetro (mm)", domain: [24.9, 25.1], tickFormat: d => fmt(d, 2)},
+  y: {label: "Número de eixos", grid: true},
+  marks: [
+    Plot.rectY(diametros, Plot.binX({y: "count"}, {x: d => d, domain: [24.9, 25.1], thresholds: 40, fill: "steelblue"})),
+    Plot.ruleX([lie, lse], {stroke: "firebrick", strokeWidth: 2, strokeDasharray: "4,3"}),
+    Plot.ruleY([0])
+  ]
+})
+md`**${fora}** de ${n} eixos fora da especificação (${fmt(100 * fora / n, 1)}%). As linhas tracejadas marcam os limites de especificação: ${fmt(lie, 2)} mm e ${fmt(lse, 2)} mm.`
+```
+:::
+
+::: {.content-visible unless-format="html"}
+A simulação desta unidade está disponível na versão online do curso: <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>.
+:::
+
+## Planilha
+
+*Em breve.*
+
+::: {.callout-tip collapse="true"}
+## Para quem programa
+Em breve: o mesmo cálculo em Python, com os dados do curso.
+:::
+
+## Questões de autoestudo
+
+*Em breve.*
+
+## Questões objetivas
+
+*Em breve.*
+
+## Gabarito comentado
+
+*Em breve.*
+
+## Resumo
+
+*Em breve.*

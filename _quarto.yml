@@ -1,0 +1,47 @@
+project:
+  type: book
+  output-dir: _book
+  resources:
+    - dados/*.csv
+
+lang: pt-BR
+
+book:
+  title: "Controle Estatístico de Processos"
+  subtitle: "Engenharia com Dados · Curso 1"
+  author: "Curadoria e revisão técnica: Guilherme B. Azevedo"
+  output-file: controle-estatistico-de-processos
+  site-url: https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/
+  repo-url: https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos
+  downloads: [pdf]
+  search: true
+  page-footer:
+    left: "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA"
+    right: "Texto: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.pt-br) · Código: [MIT](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/LICENSE)"
+  chapters:
+    - index.qmd
+    - historia.qmd
+    - part: "Unidades"
+      chapters:
+        - unidades/01-variacao.qmd
+        - unidades/02-graficos-variaveis.qmd
+        - unidades/03-graficos-atributos.qmd
+        - unidades/04-capacidade.qmd
+
+execute:
+  echo: false
+  warning: false
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-title: "Nesta página"
+    number-depth: 2
+  pdf:
+    documentclass: scrreprt
+    papersize: a4
+    toc: true
+    number-depth: 2
+    pdf-engine: xelatex
+    colorlinks: true

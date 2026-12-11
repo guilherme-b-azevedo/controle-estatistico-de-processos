@@ -1,0 +1,47 @@
+# Gráficos de controle para atributos (p e c) {#sec-graficos-atributos}
+
+::: {.callout-warning}
+## Em construção
+Esta unidade ainda não foi publicada. Por enquanto, a página mostra a estrutura que ela vai seguir.
+:::
+
+## Objetivos de aprendizagem
+
+*Em breve.*
+
+## Texto
+
+*Em breve.*
+
+## Exemplos resolvidos
+
+*Em breve.*
+
+## Simulação
+
+*Em breve.*
+
+## Planilha
+
+*Em breve.*
+
+::: {.callout-tip collapse="true"}
+## Para quem programa
+Em breve: o mesmo cálculo em Python, com os dados do curso.
+:::
+
+## Questões de autoestudo
+
+*Em breve.*
+
+## Questões objetivas
+
+*Em breve.*
+
+## Gabarito comentado
+
+*Em breve.*
+
+## Resumo
+
+*Em breve.*
