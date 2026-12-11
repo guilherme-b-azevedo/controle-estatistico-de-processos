@@ -6,7 +6,7 @@ O curso é gratuito e aberto. Tudo se passa em uma fábrica fictícia que usina 
 
 ::: {.callout-note}
 ## Versão piloto em construção
-As quatro unidades serão publicadas aos poucos, uma por semana. Até lá, as páginas das unidades mostram só a estrutura.
+As quatro unidades serão publicadas aos poucos, uma por semana. A Unidade 1 já está disponível; as demais chegam em breve e, por enquanto, suas páginas mostram só a estrutura.
 :::
 
 ## Para quem é
