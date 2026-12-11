@@ -104,7 +104,7 @@ def _u1_leia_me(wb: Workbook, n_linhas: int) -> None:
         ("", None),
         ("De onde vêm os dados", NEGRITO),
         ((f"Diâmetro (mm) de {n_linhas} eixos medidos na Usinagem Horizonte, fábrica fictícia do curso:"
-          f" {D.U1_PER_SHIFT} do turno A e {D.U1_PER_SHIFT} do turno B, na ordem de medição. Os dados são"
+          f" {D.U1_PER_SHIFT} do turno A e {D.U1_PER_SHIFT} do turno B, na ordem de produção. Os dados são"
           " simulados e são os mesmos do arquivo dados/u1_diametros.csv."), None),
         ("", None),
         ("Abas", NEGRITO),
@@ -115,7 +115,7 @@ def _u1_leia_me(wb: Workbook, n_linhas: int) -> None:
         ("Exemplo 1: o cálculo do desvio-padrão dos cinco primeiros eixos do turno A, passo a passo.", None),
         (f"Histograma: contagem de eixos por classe de {br(HIST_PASSO_UM / 1000, 3)} mm, um gráfico por turno.",
          None),
-        ("Sequência: o diâmetro de cada eixo na ordem de medição, com os limites de especificação.", None),
+        ("Sequência: o diâmetro de cada eixo na ordem de produção, com os limites de especificação.", None),
         ("", None),
         ("Dica", NEGRITO),
         (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com"
@@ -297,7 +297,7 @@ def _u1_sequencia(wb: Workbook, n_linhas: int) -> None:
     ult = n_linhas + 1
 
     chart = LineChart()
-    chart.title = (f"Diâmetro na ordem de medição (turno A: eixos 1 a {D.U1_PER_SHIFT};"
+    chart.title = (f"Diâmetro na ordem de produção (turno A: eixos 1 a {D.U1_PER_SHIFT};"
                    f" turno B: {D.U1_PER_SHIFT + 1} a {n_linhas})")
     chart.x_axis.title = "Eixo"
     chart.y_axis.title = "Diâmetro (mm)"
