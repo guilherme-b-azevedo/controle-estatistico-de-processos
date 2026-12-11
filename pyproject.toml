@@ -6,13 +6,15 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = ["numpy>=2.0"]
+dependencies = ["numpy>=2.0", "openpyxl>=3.1"]
 
 [project.scripts]
 gerar-dados = "cep.datasets:main"
+gerar-planilhas = "cep.planilhas:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+# formulas recalculates the spreadsheets in the tests (no LibreOffice needed).
+dev = ["pytest>=8", "formulas>=1.2"]
 # What Quarto needs to execute the Python cells at build time.
 site = [
     "ipykernel>=6",
