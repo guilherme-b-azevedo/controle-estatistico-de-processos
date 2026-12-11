@@ -1,84 +1,589 @@
 # Variação e por que ela importa {#sec-variacao}
 
-::: {.callout-warning}
-## Em construção
-Esta unidade ainda não foi publicada. Por enquanto, a página mostra a estrutura que ela vai seguir.
+```{python}
+from math import comb
+
+import matplotlib.pyplot as plt
+
+from cep import datasets as D
+from cep import figuras as F
+from cep import u1
+from cep.fmt import br, pct
+
+linhas = u1.carregar()
+g = u1.por_turno(linhas)
+A, B = u1.resumir(g["A"]), u1.resumir(g["B"])
+N = D.U1_PER_SHIFT
+LIE, LSE, NOM = D.LSL_MM, D.USL_MM, D.NOMINAL_MM
+TOL = LSE - NOM
+RES = 10 ** -D.DECIMALS
+
+fora = u1.fora_da_especificacao(linhas)
+assert len(fora) == 1 and fora[0]["turno"] == "B", "the text assumes one oversized shaft, from shift B"
+e115 = fora[0]
+foraA = sum(r["turno"] == "A" for r in fora)
+foraB = sum(r["turno"] == "B" for r in fora)
+
+distintos_A = len(set(g["A"]))
+dez = [r["diametro_mm"] for r in linhas[:10]]
+
+# worked example 1: the first five shafts of shift A, deviations in micrometres
+ex = u1.passo_a_passo(g["A"][:5])
+ex_r = u1.resumir(ex.valores)
+
+# worked example 3: natural variation vs specification
+zB = u1.z(LSE, B.media, B.desvio)
+acimaB = u1.fracao_acima(LSE, B.media, B.desvio)
+# what a student gets from a normal table with z rounded to two decimals
+acimaB_tab = 1 - u1.phi(round(zB, 2))
+zB_centrado = TOL / B.desvio
+abaixoB = u1.fracao_abaixo(LIE, B.media, B.desvio)
+acimaA = u1.fracao_acima(LSE, A.media, A.desvio)
+z115 = u1.z(e115["diametro_mm"], B.media, B.desvio)
+razao_s = B.desvio / A.desvio
+dif_media = B.media - A.media
+k1, k2, k3 = (u1.dentro_de_k_sigmas(k) for k in (1, 2, 3))
+# probability of seeing 0, 1 or 2 oversized shafts in N, if the true fraction is acimaB
+ate_dois = sum(comb(N, k) * acimaB**k * (1 - acimaB) ** (N - k) for k in range(3))
+
+# questions
+q2 = u1.passo_a_passo(g["A"][5:10])
+q2r = u1.resumir(q2.valores)
+q2_ord = sorted(q2.valores)
+q2_pop = (q2.soma_quadrados / len(q2.valores)) ** 0.5
+q2_med_errada = (q2_ord[1] + q2_ord[2]) / 2
+foraB_centrado = 2 * u1.fracao_acima(LSE, NOM, B.desvio)
+B_centrado_inf, B_centrado_sup = NOM - 3 * B.desvio, NOM + 3 * B.desvio
+aq = u1.resumir(g["B"][:10])
+
+def mm(v, d=3):
+    return br(v, d)
+
+def um(v, d=0):
+    """Value in mm shown in micrometres."""
+    return br(1000 * v, d)
+
+def lista(valores, d=3):
+    return "; ".join(mm(v, d) for v in valores)
+```
+
+::: {.callout-note appearance="simple"}
+**Carga horária estimada:** 4 horas (leitura, exemplos, simulação e questões). **Pré-requisito:** nenhum além de operações básicas com números decimais.
 :::
 
 ## Objetivos de aprendizagem
 
-*Em breve.*
+Ao final desta unidade, você será capaz de:
+
+1. **diferenciar** causas comuns e causas especiais de variação e **identificar** fontes de variação em um processo de fabricação, usando o diagrama de causa e efeito (6M);
+2. **calcular e interpretar** medidas de posição (média e mediana) e de dispersão (amplitude e desvio-padrão amostral) de um conjunto de medições;
+3. **interpretar** histogramas e gráficos de sequência para descrever o centro, a dispersão e a forma de uma distribuição e para reconhecer diferenças entre grupos;
+4. **comparar** a variação natural de um processo (média ± 3 desvios-padrão) com os limites de especificação e **estimar**, com o modelo normal, a fração de itens fora da especificação.
 
 ## Texto
 
-*Em breve.*
+### A reclamação da montadora
+
+Segunda-feira de manhã, a montadora de implementos agrícolas liga para a Usinagem Horizonte: algumas buchas não entraram nos eixos do último lote. Marina, a engenheira de qualidade recém-contratada, vai até a linha de tornos. Rafael, o supervisor de produção, já tem uma explicação: "Deve ter sido um eixo ruim. Acontece."
+
+Marina prefere olhar os dados antes de concluir qualquer coisa. Ela separa `{python} N` eixos consecutivos do turno A e `{python} N` do turno B e mede o diâmetro de cada um com o micrômetro digital. O desenho pede `{python} mm(NOM)` mm ± `{python} mm(TOL)` mm. A @fig-dez-eixos mostra os dez primeiros eixos medidos.
+
+```{python}
+#| label: fig-dez-eixos
+#| fig-cap: "Diâmetro dos dez primeiros eixos medidos no turno A. Nenhum par de eixos vizinhos tem o mesmo diâmetro."
+#| fig-alt: "Gráfico de pontos com os diâmetros dos eixos 1 a 10 do turno A, todos entre 24,995 e 25,014 mm, espalhados acima e abaixo da linha do valor nominal de 25,000 mm."
+F.dez_eixos(); plt.show()
+```
+
+Os valores vão de `{python} mm(min(dez))` mm a `{python} mm(max(dez))` mm. Todos estão dentro da especificação, mas nenhum par de eixos vizinhos é igual. Isso não é defeito do torno nem descuido do operador: é **variação**, e ela existe em todo processo. Dois eixos só parecem idênticos quando o instrumento não tem resolução suficiente para distingui-los. Com um micrômetro de resolução `{python} mm(RES)` mm, os `{python} N` eixos do turno A produziram apenas `{python} distintos_A` leituras diferentes: muitos eixos "empataram" na leitura, embora não sejam fisicamente iguais.
+
+A pergunta do controle estatístico de processos (CEP) não é "como eliminar a variação?", e sim: **quanto dessa variação é própria do processo, e quanto indica que algo mudou?** Responder a essa pergunta evita dois erros caros: ignorar um problema real e "consertar" uma máquina que não tinha nada de errado.
+
+### De onde vem a variação
+
+O diâmetro final de um eixo depende de muitos fatores ao mesmo tempo. Uma forma clássica de organizá-los é o **diagrama de causa e efeito**, também chamado de diagrama de Ishikawa ou espinha de peixe. Nele, o efeito estudado fica na "cabeça" do peixe, e as possíveis causas se distribuem em categorias. Na indústria, é comum usar as categorias dos **6M**: máquina, método, material, mão de obra, medição e meio ambiente. A @fig-ishikawa traz um exemplo para o diâmetro do eixo.
+
+```{python}
+#| label: fig-ishikawa
+#| fig-cap: "Diagrama de causa e efeito (6M) com possíveis fontes de variação do diâmetro do eixo na Usinagem Horizonte."
+#| fig-alt: "Diagrama espinha de peixe. A cabeça é 'Variação do diâmetro do eixo'. Seis espinhas: Máquina (folga no eixo-árvore, aquecimento do torno), Método (programa CNC, ajuste de setup), Material (dureza da barra, diâmetro da barra bruta), Mão de obra (troca da pastilha, correção do offset), Medição (micrômetro e calibração, peça medida ainda quente) e Meio ambiente (temperatura do galpão, vibração do piso)."
+F.ishikawa(); plt.show()
+```
+
+Repare que a **medição** aparece como uma das fontes. O número que Marina anota é o diâmetro real *mais* o erro do sistema de medição. Se a peça for medida ainda quente, por exemplo, ela estará um pouco dilatada. Por isso, antes de culpar o processo, vale confirmar que o instrumento está calibrado e que o procedimento de medição é o mesmo nos dois turnos.
+
+O diagrama não diz qual causa é a verdadeira. Ele organiza as hipóteses para que a equipe investigue de forma sistemática, em vez de discutir opiniões.
+
+### Causas comuns e causas especiais
+
+Walter A. Shewhart, que trabalhava nos laboratórios da Bell Telephone, esboçou o primeiro gráfico de controle em um memorando de 1924 e propôs uma distinção que é a base de todo o CEP: a variação devida ao acaso e a variação devida a causas atribuíveis (SHEWHART, 1931; NIST/SEMATECH, 2012). Hoje, é comum chamá-las assim:
+
+- **Causas comuns** (também chamadas de aleatórias ou naturais): muitas pequenas influências que estão sempre presentes, como pequenas vibrações, variações mínimas na dureza da barra ou oscilações de temperatura ao longo do dia. Nenhuma delas, sozinha, tem efeito grande, e juntas produzem uma variação estável e previsível dentro de uma faixa.
+- **Causas especiais** (também chamadas de atribuíveis): fatores que não fazem parte do funcionamento habitual do processo e aparecem de vez em quando, como uma pastilha trocada e mal ajustada, um lote de barras de outro fornecedor ou um erro no programa CNC. Elas produzem mudanças que se destacam do padrão habitual.
+
+Um processo que opera apenas com causas comuns é chamado de **estável** ou **sob controle estatístico**. Isso não quer dizer que ele seja bom: quer dizer que ele é previsível. A @fig-causas mostra a diferença.
+
+```{python}
+#| label: fig-causas
+#| fig-cap: "Ilustração com dados simulados. À esquerda, um processo sujeito só a causas comuns: os valores oscilam em torno de um mesmo centro, sem padrão. À direita, o mesmo processo depois de uma causa especial (a partir do eixo 26): o centro muda de patamar."
+#| fig-alt: "Dois gráficos de sequência lado a lado com 40 eixos cada. No da esquerda, os pontos oscilam em torno de 25,00 mm sem padrão. No da direita, os 25 primeiros pontos são iguais aos da esquerda e, a partir do eixo 26, todos sobem cerca de 0,02 mm, numa faixa destacada com a nota 'troca de pastilha mal ajustada'."
+F.causas_comuns_especiais(); plt.show()
+```
+
+A distinção muda a forma de agir (@tbl-causas):
+
+| | Causas comuns | Causas especiais |
+|---|---|---|
+| Como aparecem | Sempre presentes, cada uma com efeito pequeno | Esporádicas, com efeito que se destaca |
+| O processo fica | Estável e previsível | Instável e imprevisível |
+| Como reduzir | Mudar o sistema (máquina, método, material), em geral com decisão da gestão | Encontrar e remover a causa, em geral por quem está na linha |
+| Erro típico | Reagir a cada ponto, ajustando a máquina toda hora | Achar que "é normal" e não investigar |
+
+: Comparação entre causas comuns e causas especiais de variação. {#tbl-causas}
+
+O erro típico da primeira coluna tem nome: **ajuste excessivo**. Se o operador corrige o offset da ferramenta a cada eixo que sai um pouco acima do nominal, ele trata causas comuns como se fossem especiais. Cada correção acrescenta uma nova fonte de variação, e o processo tende a variar *mais*, não menos.
+
+### Descrevendo a variação: posição e dispersão
+
+Para comparar os turnos, Marina precisa resumir cada conjunto de `{python} N` medições em poucos números. Dois aspectos importam: **onde** os valores estão centrados (medidas de posição) e **quão espalhados** eles estão (medidas de dispersão).
+
+Considere $n$ medições $x_1, x_2, \ldots, x_n$.
+
+**Média** ($\bar{x}$): a soma dos valores dividida pela quantidade de valores.
+
+$$\bar{x} = \frac{x_1 + x_2 + \cdots + x_n}{n} = \frac{1}{n}\sum_{i=1}^{n} x_i$$
+
+**Mediana**: o valor do meio quando os dados estão em ordem crescente. Com $n$ par, é a média dos dois valores centrais. A mediana é pouco afetada por valores extremos; a média, ao contrário, é "puxada" por eles.
+
+**Amplitude** ($R$): a diferença entre o maior e o menor valor, $R = x_{\text{máx}} - x_{\text{mín}}$. É fácil de calcular, mas usa só dois valores e tende a crescer quando se medem mais peças. Na Unidade 2, ela volta a ser útil para pequenos subgrupos de cinco eixos.
+
+**Desvio-padrão amostral** ($s$): mede o afastamento típico dos valores em relação à média.
+
+$$s = \sqrt{\frac{\sum_{i=1}^{n} (x_i - \bar{x})^2}{n - 1}}$$
+
+O termo dentro da raiz é a **variância amostral** ($s^2$). O desvio-padrão tem a mesma unidade dos dados (aqui, milímetros), o que facilita a interpretação.
+
+::: {.callout-tip}
+## Por que dividir por $n - 1$?
+Os desvios são calculados em relação à média da própria amostra, que fica sempre "no meio" dos dados. Por isso, a soma dos quadrados dos desvios tende a ser um pouco menor do que seria se usássemos a média verdadeira do processo, que não conhecemos. Dividir por $n - 1$, e não por $n$, compensa essa tendência. No Excel em português, use `DESVPAD.A` (amostral), e não `DESVPAD.P` (populacional).
+:::
+
+Na notação usual, letras latinas ($\bar{x}$, $s$) indicam valores calculados a partir de uma amostra, e letras gregas ($\mu$, $\sigma$) indicam os valores verdadeiros do processo, que só podemos estimar.
+
+### Histogramas: a forma da variação
+
+Um **histograma** divide a faixa de valores em intervalos de mesma largura (as classes) e mostra quantas medições caem em cada um. Ele revela de uma vez o centro, a dispersão e a forma da distribuição. A @fig-histogramas compara os dois turnos, com os limites de especificação marcados.
+
+```{python}
+#| label: fig-histogramas
+#| fig-cap: "Histogramas do diâmetro dos eixos de cada turno, com classes de 0,005 mm. As linhas tracejadas marcam os limites inferior (LIE) e superior (LSE) de especificação."
+#| fig-alt: "Dois histogramas, um acima do outro, com o mesmo eixo horizontal de 24,94 a 25,07 mm. O do turno A, em azul, é estreito e centrado em 25,000 mm, longe dos dois limites. O do turno B, em laranja, está deslocado para a direita, com média 25,014 mm, é mais largo e tem um eixo além do limite superior."
+F.histogramas(); plt.show()
+```
+
+Os histogramas contam uma história clara:
+
+- o turno A tem média de `{python} mm(A.media)` mm e desvio-padrão de `{python} mm(A.desvio, 4)` mm. Todos os seus eixos estão dentro da especificação, com folga dos dois lados;
+- o turno B tem média de `{python} mm(B.media)` mm, ou seja, `{python} mm(dif_media)` mm acima da do turno A, e desvio-padrão de `{python} mm(B.desvio, 4)` mm, cerca de `{python} br(razao_s, 1)` vezes o do turno A. A distribuição está deslocada para cima *e* mais espalhada, e a cauda direita ultrapassa o LSE.
+
+Os dois histogramas têm um formato aproximado de sino, com mais eixos perto do centro e menos nas pontas. Com `{python} N` valores por turno, não se deve dar importância a irregularidades pequenas, como uma classe um pouco mais baixa que as vizinhas: elas mudam de uma amostra para outra.
+
+### Gráfico de sequência: a variação no tempo
+
+O histograma perde uma informação importante: a **ordem** em que os eixos foram produzidos. O **gráfico de sequência** recupera essa informação, com os valores na ordem de produção, e permite ver tendências, saltos e mudanças entre períodos (@fig-sequencia).
+
+```{python}
+#| label: fig-sequencia
+#| fig-cap: "Gráfico de sequência dos 120 eixos medidos, na ordem de medição. As linhas contínuas são as medianas de cada turno; as tracejadas, os limites de especificação. O eixo fora da especificação está circulado."
+#| fig-alt: "Gráfico de pontos ligados por linhas, com o número do eixo de 1 a 120 no eixo horizontal e o diâmetro no vertical. Os eixos 1 a 60, do turno A, em azul, oscilam em torno de 25,001 mm. Os eixos 61 a 120, do turno B, em laranja, oscilam em torno de 25,015 mm, com mais espalhamento. O eixo 115, com 25,061 mm, está acima do limite superior de 25,050 mm e aparece circulado."
+F.sequencia(); plt.show()
+```
+
+Dentro de cada turno, os pontos sobem e descem sem padrão evidente: nenhuma tendência de crescimento, nenhum salto no meio do turno. A mudança acontece *entre* os turnos: a mediana passa de `{python} mm(A.mediana)` mm para `{python} mm(B.mediana)` mm, e a faixa ocupada pelos pontos se alarga. O eixo `{python} e115["peca"]`, com `{python} mm(e115["diametro_mm"])` mm, é o único acima do LSE.
+
+Uma diferença sistemática entre turnos sugere uma **causa especial ligada ao turno B**: algo que acontece à tarde e não de manhã. Pode ser o aquecimento do torno ao longo do dia, um procedimento de troca de pastilha diferente, a temperatura do galpão ou até o modo de medir. O diagrama da @fig-ishikawa é o ponto de partida para investigar.
+
+::: {.callout-warning}
+## Gráfico de sequência não é gráfico de controle
+As linhas tracejadas da @fig-sequencia são os **limites de especificação**, definidos pelo cliente. Elas não dizem se o processo está estável. Para isso servem os **limites de controle**, calculados a partir dos próprios dados do processo, que você vai construir na Unidade 2.
+:::
+
+### A distribuição normal
+
+Quando a variação resulta da soma de muitas causas pequenas e independentes, como acontece com as causas comuns, a distribuição dos valores costuma ser bem aproximada pela **distribuição normal**, a conhecida curva em forma de sino. Ela é descrita por dois parâmetros: a média $\mu$, que fixa o centro, e o desvio-padrão $\sigma$, que fixa a largura.
+
+Uma propriedade da normal é muito usada no CEP: a fração dos valores que fica a até 1, 2 ou 3 desvios-padrão da média é sempre a mesma, quaisquer que sejam $\mu$ e $\sigma$ (@fig-normal).
+
+```{python}
+#| label: fig-normal
+#| fig-cap: "Distribuição normal e as frações da população dentro de $\\mu \\pm 1\\sigma$, $\\mu \\pm 2\\sigma$ e $\\mu \\pm 3\\sigma$."
+#| fig-alt: "Curva normal em forma de sino com três faixas sombreadas em tons de azul. Setas indicam que 68,27% dos valores ficam entre μ − σ e μ + σ, 95,45% entre μ − 2σ e μ + 2σ, e 99,73% entre μ − 3σ e μ + 3σ."
+F.curva_normal(); plt.show()
+```
+
+- Entre $\mu - \sigma$ e $\mu + \sigma$: `{python} pct(k1, 2)` dos valores.
+- Entre $\mu - 2\sigma$ e $\mu + 2\sigma$: `{python} pct(k2, 2)`.
+- Entre $\mu - 3\sigma$ e $\mu + 3\sigma$: `{python} pct(k3, 2)`.
+
+A faixa $\mu \pm 3\sigma$ concentra praticamente toda a produção de um processo estável e aproximadamente normal, e é chamada aqui de **variação natural** do processo. Sua largura, $6\sigma$, é a **tolerância natural**. Fora dela, espera-se apenas `{python} pct(1 - k3, 2)` dos valores, cerca de `{python} br(1000 * (1 - k3), 1)` a cada mil.
+
+Para saber a que distância um valor $x$ está da média, em número de desvios-padrão, calcula-se o **escore z**:
+
+$$z = \frac{x - \mu}{\sigma}$$
+
+Com o escore z e uma tabela da normal padrão (ou a função `DIST.NORMP.N` do Excel em português), estima-se a fração de valores acima ou abaixo de qualquer limite.
+
+::: {.callout-note}
+## Nem todo processo é normal
+A normal é um modelo, não uma lei. Antes de usá-la, olhe o histograma: assimetrias fortes, dois picos ou valores cortados em um limite indicam que o modelo não serve, ou que há mais de um processo misturado nos dados.
+:::
+
+### Especificação não é variação natural
+
+Agora Marina pode responder à pergunta da montadora. Há duas faixas diferentes em jogo, e é essencial não confundi-las:
+
+- os **limites de especificação** (LIE = `{python} mm(LIE)` mm e LSE = `{python} mm(LSE)` mm) são a **voz do cliente**: dizem o que a peça *precisa* ter para funcionar. Eles vêm do desenho e não dependem do processo;
+- a **variação natural** ($\bar{x} \pm 3s$, como estimativa de $\mu \pm 3\sigma$) é a **voz do processo**: diz o que o processo *de fato* entrega. Ela vem dos dados e não depende do desenho.
+
+Um processo produz peças fora da especificação quando a voz do processo não cabe dentro da voz do cliente. A @fig-especificacao coloca as duas lado a lado.
+
+```{python}
+#| label: fig-especificacao
+#| fig-cap: "Curvas normais ajustadas aos dados de cada turno, comparadas com a faixa de especificação (em cinza). As barras abaixo do eixo mostram a variação natural de cada turno (média ± 3s). A área sombreada à direita do LSE é a fração estimada de eixos do turno B acima da especificação."
+#| fig-alt: "Duas curvas normais sobre uma faixa cinza entre o LIE, 24,95 mm, e o LSE, 25,05 mm. A curva azul do turno A é estreita e fica inteira dentro da faixa. A curva laranja do turno B é mais larga, deslocada para a direita, e sua cauda ultrapassa o LSE, com essa área sombreada. Abaixo, a barra azul de média ± 3s do turno A cabe na faixa; a barra laranja do turno B ultrapassa o LSE."
+F.especificacao_vs_processo(); plt.show()
+```
+
+- **Turno A:** a variação natural vai de `{python} mm(A.inferior_3s)` mm a `{python} mm(A.superior_3s)` mm e cabe com folga na especificação.
+- **Turno B:** a variação natural vai de `{python} mm(B.inferior_3s)` mm a `{python} mm(B.superior_3s)` mm e ultrapassa o LSE. Mesmo sem nenhum evento raro, o turno B produz, de forma regular, alguns eixos grandes demais.
+
+Essa é a resposta para Rafael: o eixo `{python} e115["peca"]` não foi "um eixo ruim". Ele está dentro da variação natural do turno B, e outros como ele vão aparecer enquanto a média e a dispersão desse turno não mudarem. Separar o eixo e seguir em frente não resolve o problema: é preciso descobrir o que diferencia o turno B.
+
+::: {.callout-important}
+## Limites de especificação, variação natural e limites de controle
+São três coisas diferentes. Os **limites de especificação** vêm do cliente. A **variação natural** ($\mu \pm 3\sigma$) descreve os valores individuais de um processo estável. Os **limites de controle**, tema da Unidade 2, são calculados a partir dos dados do processo e servem para detectar causas especiais. Nunca use os limites de especificação como se fossem limites de controle.
+:::
+
+As estimativas desta seção supõem que cada turno é estável e que a normal descreve bem os dados. Verificar a estabilidade é o trabalho dos gráficos de controle (Unidade 2), e medir formalmente se um processo "cabe" na especificação é o trabalho dos índices de capacidade (Unidade 4).
 
 ## Exemplos resolvidos
 
-*Em breve.*
+### Exemplo 1: média, mediana, amplitude e desvio-padrão
+
+**Enunciado.** Os cinco primeiros eixos do turno A mediram `{python} lista(ex.valores)` mm. Calcule a média, a mediana, a amplitude e o desvio-padrão amostral.
+
+**Solução.**
+
+*Média:* somando os cinco valores e dividindo por 5, $\bar{x}$ = `{python} mm(ex.media)` mm.
+
+*Mediana:* em ordem crescente, os valores são `{python} lista(sorted(ex.valores))` mm. O valor do meio (o terceiro) é `{python} mm(ex_r.mediana)` mm.
+
+*Amplitude:* $R$ = `{python} mm(ex_r.maximo)` $-$ `{python} mm(ex_r.minimo)` = `{python} mm(ex_r.amplitude)` mm.
+
+*Desvio-padrão:* para evitar muitos zeros, vale trabalhar com os desvios em micrômetros (1 $\mu$m = 0,001 mm), como na @tbl-exemplo1.
+
+```{python}
+#| output: asis
+t = ["| Eixo | $x_i$ (mm) | $x_i - \\bar{x}$ ($\\mu$m) | $(x_i - \\bar{x})^2$ ($\\mu$m$^2$) |",
+     "|:-:|:-:|:-:|:-:|"]
+for i, (v, d, q) in enumerate(zip(ex.valores, ex.desvios, ex.quadrados), start=1):
+    t.append(f"| {i} | {mm(v)} | {um(d)} | {br(q * 1e6, 0)} |")
+t.append(f"| **Soma** | | | **{br(ex.soma_quadrados * 1e6, 0)}** |")
+print("\n".join(t))
+print()
+print(": Cálculo do desvio-padrão dos cinco primeiros eixos do turno A. {#tbl-exemplo1}")
+```
+
+Variância: $s^2$ = `{python} br(ex.soma_quadrados * 1e6, 0)` / (5 $-$ 1) = `{python} br(ex.variancia * 1e6, 0)` $\mu$m$^2$. Desvio-padrão: $s = \sqrt{s^2}$ $\approx$ `{python} um(ex.desvio, 1)` $\mu$m = `{python} mm(ex.desvio, 4)` mm.
+
+**Interpretação.** Nesses cinco eixos, o diâmetro se afasta da média, tipicamente, cerca de `{python} um(ex.desvio, 0)` milésimos de milímetro. Cinco eixos, porém, dizem pouco: com os `{python} N` eixos do turno, o desvio-padrão do turno A é `{python} mm(A.desvio, 4)` mm.
+
+### Exemplo 2: comparando os dois turnos
+
+**Enunciado.** Com os `{python} N` eixos de cada turno, compare a posição e a dispersão dos turnos A e B.
+
+**Solução.** A @tbl-turnos reúne as medidas calculadas a partir do arquivo de dados.
+
+```{python}
+#| output: asis
+def linha(nome, f, d=3):
+    return f"| {nome} | {mm(f(A), d)} | {mm(f(B), d)} |"
+t = ["| Medida | Turno A | Turno B |", "|---|:-:|:-:|",
+     f"| Número de eixos | {A.n} | {B.n} |",
+     linha("Média (mm)", lambda r: r.media),
+     linha("Mediana (mm)", lambda r: r.mediana),
+     linha("Mínimo (mm)", lambda r: r.minimo),
+     linha("Máximo (mm)", lambda r: r.maximo),
+     linha("Amplitude (mm)", lambda r: r.amplitude),
+     linha("Desvio-padrão amostral (mm)", lambda r: r.desvio, 4),
+     f"| Eixos fora da especificação | {foraA} | {foraB} |"]
+print("\n".join(t))
+print()
+print(": Medidas de posição e de dispersão do diâmetro, por turno. {#tbl-turnos}")
+```
+
+**Interpretação.** Nos dois turnos, média e mediana são próximas, o que combina com distribuições aproximadamente simétricas. O turno B está `{python} mm(dif_media)` mm acima do turno A e tem desvio-padrão `{python} br(razao_s, 1)` vezes maior. A amplitude do turno B (`{python} mm(B.amplitude)` mm) chega a `{python} pct(B.amplitude / (LSE - LIE), 0)` da largura total da especificação (`{python} mm(LSE - LIE)` mm). O problema do turno B tem, portanto, duas partes: **posição** (está descentrado para cima) e **dispersão** (varia mais).
+
+### Exemplo 3: quantos eixos do turno B passam do LSE?
+
+**Enunciado.** Supondo que o turno B seja estável e que o diâmetro siga uma distribuição normal, estime a fração de eixos desse turno acima do LSE. Compare com o que Marina observou.
+
+**Solução.** Usando $\bar{x}$ e $s$ do turno B como estimativas de $\mu$ e $\sigma$:
+
+$$z = \frac{\text{LSE} - \bar{x}}{s}$$
+
+o que dá $z$ = (`{python} mm(LSE)` $-$ `{python} mm(B.media, 4)`) / `{python} mm(B.desvio, 5)` $\approx$ `{python} br(zB, 2)`.
+
+Pela tabela da normal padrão (ou com `DIST.NORMP.N`), a fração acima de $z$ = `{python} br(zB, 2)` é de aproximadamente `{python} pct(acimaB_tab, 2)`. Ou seja, cerca de `{python} br(1000 * acimaB_tab, 0)` eixos a cada mil produzidos no turno B ficariam grandes demais. Abaixo do LIE, a fração estimada é desprezível (`{python} pct(abaixoB, 3)`).
+
+Marina encontrou `{python} foraB` eixo fora em `{python} N` (`{python} pct(foraB / N, 2)`), valor compatível com a estimativa. Se a fração verdadeira for de cerca de `{python} pct(acimaB, 1)`, a probabilidade de encontrar de zero a dois eixos fora em `{python} N` é de cerca de `{python} pct(ate_dois, 0)`.
+
+Para o turno A, a mesma conta dá `{python} br(acimaA * 1e6, 2)` eixo por milhão acima do LSE: praticamente zero.
+
+**Interpretação.** O eixo `{python} e115["peca"]` está a `{python} br(z115, 1)` desvios-padrão da média do turno B, portanto *dentro* da faixa de ±3 desvios-padrão. Ele não é um ponto estranho ao turno B: é consequência previsível da posição e da dispersão desse turno.
 
 ## Simulação
 
 ::: {.content-visible when-format="html"}
-**Prévia.** Mexa nos controles e veja como a dispersão do processo muda a quantidade de eixos fora da especificação. A versão completa desta simulação chega com a unidade.
+Mexa nos controles e veja como a **posição** (média) e a **dispersão** (desvio-padrão) do processo mudam a quantidade de eixos fora da especificação. Para imitar o turno A, use média `{python} mm(A.media)` mm e desvio-padrão `{python} mm(A.desvio)` mm; para imitar o turno B, use média `{python} mm(B.media)` mm e desvio-padrão `{python} mm(B.desvio)` mm. Depois, experimente centralizar o turno B em `{python} mm(NOM)` mm sem mudar o desvio-padrão. O botão sorteia uma nova amostra com os mesmos parâmetros.
 
 ```{ojs}
 //| echo: false
 fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas})
 lie = 24.95
 lse = 25.05
-viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
+viewof mu = Inputs.range([24.980, 25.030], {value: 25.000, step: 0.001, label: "Média do processo (mm)"})
 viewof sigma = Inputs.range([0.005, 0.030], {value: 0.012, step: 0.001, label: "Desvio-padrão (mm)"})
-md`Desvio-padrão escolhido: **${fmt(sigma, 3)} mm**`
+viewof n = Inputs.range([10, 500], {value: 120, step: 10, label: "Eixos medidos"})
+viewof semente = Inputs.button("Sortear outra amostra", {value: 42, reduce: v => v + 1})
 ```
 
 ```{ojs}
 //| echo: false
+// Normal CDF from the Abramowitz-Stegun 7.1.26 approximation of erf (error below 1.5e-7).
+erf = x => {
+  const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+  return s * y;
+}
+Phi = z => 0.5 * (1 + erf(z / Math.SQRT2))
 diametros = {
-  const sortear = d3.randomNormal.source(d3.randomLcg(42))(25.0, sigma);
-  return Array.from({length: n}, () => sortear());
+  const sortear = d3.randomNormal.source(d3.randomLcg(semente))(mu, sigma);
+  return Array.from({length: n}, () => Math.round(sortear() * 1000) / 1000);
 }
 fora = diametros.filter(d => d < lie || d > lse).length
+media_amostra = d3.mean(diametros)
+s_amostra = d3.deviation(diametros)
+teorico = Phi((lie - mu) / sigma) + 1 - Phi((lse - mu) / sigma)
 Plot.plot({
-  height: 280,
+  height: 300,
   marginLeft: 50,
+  marginTop: 24,
   x: {label: "Diâmetro (mm)", domain: [24.9, 25.1], tickFormat: d => fmt(d, 2)},
   y: {label: "Número de eixos", grid: true},
   marks: [
-    Plot.rectY(diametros, Plot.binX({y: "count"}, {x: d => d, domain: [24.9, 25.1], thresholds: 40, fill: "steelblue"})),
-    Plot.ruleX([lie, lse], {stroke: "firebrick", strokeWidth: 2, strokeDasharray: "4,3"}),
+    Plot.rectY(diametros, Plot.binX({y: "count"}, {x: d => d, domain: [24.9, 25.1], thresholds: 40, fill: "#257de0"})),
+    Plot.ruleX([lie, lse], {stroke: "#191919", strokeWidth: 2, strokeDasharray: "5,3"}),
+    Plot.ruleX([mu - 3 * sigma, mu + 3 * sigma], {stroke: "#f47230", strokeWidth: 2, strokeDasharray: "2,2"}),
+    Plot.text([{x: lie, t: "LIE"}, {x: lse, t: "LSE"}], {x: "x", text: "t", frameAnchor: "top", dy: -14, fill: "#191919"}),
     Plot.ruleY([0])
   ]
 })
-md`**${fora}** de ${n} eixos fora da especificação (${fmt(100 * fora / n, 1)}%). As linhas tracejadas marcam os limites de especificação: ${fmt(lie, 2)} mm e ${fmt(lse, 2)} mm.`
+md`**Amostra:** ${n} eixos, média ${fmt(media_amostra, 3)} mm, desvio-padrão ${fmt(s_amostra, 4)} mm; **${fora}** fora da especificação (${fmt(100 * fora / n, 1)}%).
+
+**Modelo normal:** fração esperada fora da especificação de ${fmt(100 * teorico, 2)}%. Variação natural (média ± 3σ): de ${fmt(mu - 3 * sigma, 3)} mm a ${fmt(mu + 3 * sigma, 3)} mm (linhas pontilhadas laranja). As linhas tracejadas pretas são os limites de especificação.`
 ```
+
+**Para explorar.**
+
+1. Com a média em `{python} mm(NOM)` mm, aumente o desvio-padrão aos poucos. A partir de que valor os eixos fora da especificação passam a aparecer com frequência? Compare com `{python} mm(TOL / 3, 4)` mm, o desvio-padrão para o qual a variação natural ocupa exatamente a faixa de especificação.
+2. Mantenha o desvio-padrão em `{python} mm(A.desvio)` mm e desloque a média. Quanto a média pode se afastar do nominal antes que a fração esperada fora passe de 0,1%?
+3. Sorteie várias amostras com os mesmos parâmetros. Repare como a contagem de eixos fora muda de uma amostra para outra, mesmo sem nenhuma mudança no processo: isso é variação por causas comuns.
 :::
 
 ::: {.content-visible unless-format="html"}
-A simulação desta unidade está disponível na versão online do curso: <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>.
+A simulação desta unidade está disponível na versão online do curso: <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>. Nela, você ajusta a média e o desvio-padrão de um processo simulado e acompanha, em um histograma, quantos eixos ficam fora da especificação.
 :::
 
 ## Planilha
 
-*Em breve.*
+::: {.callout-note}
+## Em preparação
+A planilha desta unidade (.xlsx, sem macros, para Excel e LibreOffice Calc) está em preparação. Ela trará os `{python} 2 * N` diâmetros do arquivo de dados, o cálculo da média, da mediana, da amplitude e do desvio-padrão de cada turno com fórmulas visíveis, os histogramas por turno e a estimativa da fração fora da especificação pelo modelo normal. Enquanto isso, você pode baixar os dados em [u1_diametros.csv](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/dados/u1_diametros.csv).
+:::
+
+No Excel em português, as funções correspondentes são `MÉDIA`, `MED`, `MÁXIMO` e `MÍNIMO` (para a amplitude), `DESVPAD.A` (desvio-padrão amostral) e `DIST.NORMP.N` (normal padrão acumulada).
 
 ::: {.callout-tip collapse="true"}
-## Para quem programa
-Em breve: o mesmo cálculo em Python, com os dados do curso.
+## Para quem programa: os cálculos da unidade em Python
+O código abaixo usa apenas a biblioteca padrão do Python (módulos `csv` e `statistics`). Baixe o arquivo [u1_diametros.csv](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/dados/u1_diametros.csv) e ajuste o caminho.
+
+```{python}
+#| echo: true
+import csv
+import statistics
+
+caminho = "../dados/u1_diametros.csv"  # ajuste o caminho
+with open(caminho, encoding="utf-8") as f:
+    linhas_csv = list(csv.DictReader(f))
+
+LIE, LSE = 24.950, 25.050
+turnos = {}
+for turno in ("A", "B"):
+    x = [float(l["diametro_mm"]) for l in linhas_csv
+         if l["turno"] == turno]
+    turnos[turno] = x
+    fora_spec = sum(not LIE <= v <= LSE for v in x)
+    print(f"Turno {turno} (n = {len(x)})")
+    print(f"  média = {statistics.fmean(x):.4f} mm; "
+          f"mediana = {statistics.median(x):.3f} mm")
+    print(f"  amplitude = {max(x) - min(x):.3f} mm; "
+          f"s = {statistics.stdev(x):.4f} mm")
+    print(f"  fora da especificação: {fora_spec}")
+```
+
+`statistics.stdev` divide por $n - 1$ (desvio-padrão amostral); `statistics.pstdev` divide por $n$. Para estimar a fração acima do LSE com o modelo normal, use `statistics.NormalDist`:
+
+```{python}
+#| echo: true
+b = turnos["B"]
+modelo = statistics.NormalDist(statistics.fmean(b),
+                               statistics.stdev(b))
+z = (LSE - modelo.mean) / modelo.stdev
+print(f"Turno B: z = {z:.2f}")
+print(f"Fração estimada acima do LSE: {1 - modelo.cdf(LSE):.2%}")
+```
+
+O resultado difere um pouco do Exemplo 3 porque aqui o escore z não é arredondado para duas casas antes de consultar a normal.
+
+Os gráficos desta unidade foram feitos com matplotlib; o código está em [cep/figuras.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/figuras.py).
 :::
 
 ## Questões de autoestudo
 
-*Em breve.*
+**Questão 1.** Escolha três das categorias dos 6M e proponha, para cada uma, uma causa que poderia explicar por que o turno B produz eixos maiores e mais variáveis que o turno A. Para cada causa, diga como Marina poderia confirmá-la ou descartá-la com dados.
+
+**Questão 2.** Os dez primeiros eixos do turno B mediram `{python} lista(g["B"][:10])` mm. Calcule a média, a mediana, a amplitude e o desvio-padrão amostral. Compare com os valores dos `{python} N` eixos do turno B na @tbl-turnos e explique por que eles não coincidem.
+
+**Questão 3.** Rafael sugere uma solução rápida: ajustar o torno do turno B para que a média volte a `{python} mm(NOM)` mm, sem mexer em mais nada. Usando o desvio-padrão do turno B e o modelo normal, estime a fração de eixos fora da especificação depois desse ajuste. A proposta resolve o problema? O que mais precisaria mudar?
 
 ## Questões objetivas
 
-*Em breve.*
+**Questão 1.** Na linha do turno A, os diâmetros oscilam alguns milésimos de milímetro de um eixo para outro, sem tendência nem saltos, e todos ficam dentro da especificação. Um operador propõe corrigir o offset da ferramenta sempre que um eixo sair acima do nominal. Sobre essa situação, é correto afirmar que:
+
+a) a oscilação indica uma causa especial, e a correção a cada eixo é a ação adequada para eliminá-la.
+b) a oscilação é típica de causas comuns, e corrigir o offset a cada eixo tende a aumentar a variação do processo.
+c) como todos os eixos estão dentro da especificação, o processo não tem variação que mereça atenção.
+d) a oscilação só pode ser atribuída ao micrômetro, pois um torno CNC produz eixos idênticos.
+e) a correção é adequada desde que seja feita apenas pelo supervisor, e não pelo operador.
+
+**Questão 2.** Os eixos 6 a 10 do turno A mediram `{python} lista(q2.valores)` mm. Assinale a alternativa correta.
+
+a) A mediana é `{python} mm(q2.valores[2])` mm, pois é o terceiro valor da lista.
+b) A amplitude é `{python} mm(q2r.amplitude)` mm e o desvio-padrão amostral é de aproximadamente `{python} mm(q2r.desvio, 4)` mm.
+c) O desvio-padrão amostral é de aproximadamente `{python} mm(q2_pop, 4)` mm, obtido dividindo a soma dos quadrados dos desvios por 5.
+d) A mediana é `{python} mm(q2_med_errada)` mm, a média dos dois valores centrais da lista ordenada.
+e) A amplitude é `{python} mm(q2r.maximo - q2r.media)` mm, a distância entre o maior valor e a média.
+
+**Questão 3.** Observe os histogramas da @fig-histogramas. Qual conclusão os dados permitem tirar?
+
+a) O turno B tem mais eixos fora da especificação porque sua média é menor que a do turno A.
+b) Os dois turnos têm a mesma dispersão; a diferença entre eles está apenas na média.
+c) O turno B está deslocado para cima e é mais disperso que o turno A, e sua cauda direita alcança o LSE.
+d) O histograma do turno A mostra que o desempenho piorou ao longo do turno.
+e) Como o turno A não tem eixos fora da especificação, seu desvio-padrão é zero.
+
+**Questão 4 (asserção e razão).** Considere as afirmações a seguir.
+
+I. Separar o eixo `{python} e115["peca"]` e investigar apenas esse eixo não resolve a reclamação da montadora.
+
+**PORQUE**
+
+II. O diâmetro do eixo `{python} e115["peca"]` está dentro da variação natural do turno B (média ± 3s); por isso, eixos acima do LSE continuarão aparecendo enquanto a média e a dispersão desse turno não mudarem.
+
+A respeito dessas asserções, assinale a opção correta.
+
+a) As asserções I e II são verdadeiras, e a II é uma justificativa correta da I.
+b) As asserções I e II são verdadeiras, mas a II não é uma justificativa correta da I.
+c) A asserção I é verdadeira, e a II é falsa.
+d) A asserção I é falsa, e a II é verdadeira.
+e) As asserções I e II são falsas.
+
+**Questão 5.** Sobre os limites de especificação de uma característica de qualidade, é correto afirmar que eles:
+
+a) são calculados como a média do processo mais ou menos três desvios-padrão.
+b) são os mesmos limites usados nos gráficos de controle para detectar causas especiais.
+c) são definidos pelo cliente ou pelo projeto da peça e não dependem dos dados do processo.
+d) garantem, quando todos os itens medidos estão dentro deles, que o processo está sob controle estatístico.
+e) devem ser recalculados sempre que o desvio-padrão do processo mudar.
 
 ## Gabarito comentado
 
-*Em breve.*
+### Questões de autoestudo
+
+**Questão 1** (objetivo 1). *Resposta esperada:* três causas plausíveis, cada uma em uma categoria diferente, com uma forma de verificação baseada em dados. Exemplos: **máquina**, o torno aquece ao longo do dia e a dilatação altera o diâmetro (verificar: medir alguns eixos a cada hora e ver se o diâmetro acompanha o tempo de operação); **mão de obra**, a troca de pastilha à tarde segue outro procedimento de ajuste do offset (verificar: comparar os diâmetros logo antes e logo depois de cada troca, por turno); **medição**, no turno B as peças são medidas ainda quentes (verificar: medir os mesmos eixos quentes e depois de resfriados); **material**, o turno B usa barras de outro lote (verificar: registrar o lote de cada eixo e comparar). *Critérios:* causas coerentes com os dois sintomas (média mais alta *e* mais dispersão); verificação com coleta de dados, e não com opinião. Respostas que atribuem tudo a "um eixo ruim" não atendem ao enunciado.
+
+**Questão 2** (objetivo 2). *Resposta esperada:* média `{python} mm(aq.media)` mm; mediana `{python} mm(aq.mediana)` mm; amplitude `{python} mm(aq.amplitude)` mm; desvio-padrão amostral `{python} mm(aq.desvio, 4)` mm. Os valores diferem dos calculados com os `{python} N` eixos (média `{python} mm(B.media)` mm, desvio-padrão `{python} mm(B.desvio, 4)` mm) porque dez eixos formam uma amostra pequena: cada amostra dá estimativas um pouco diferentes, e amostras maiores dão estimativas mais estáveis. A amplitude, em especial, tende a ser menor em amostras menores. *Critérios:* cálculos corretos (desvio-padrão com divisor $n - 1$) e explicação baseada na variação entre amostras.
+
+**Questão 3** (objetivo 4). *Resposta esperada:* com média `{python} mm(NOM)` mm e desvio-padrão `{python} mm(B.desvio, 5)` mm, a variação natural iria de `{python} mm(B_centrado_inf)` mm a `{python} mm(B_centrado_sup)` mm, quase toda a faixa de especificação. Cada limite ficaria a $z$ = `{python} mm(TOL)` / `{python} mm(B.desvio, 5)` $\approx$ `{python} br(zB_centrado, 2)` desvios-padrão do centro, e a fração estimada fora (somando os dois lados) seria de cerca de `{python} pct(foraB_centrado, 1)`, contra cerca de `{python} pct(acimaB + abaixoB, 1)` antes do ajuste. A centralização ajuda, mas não basta: o turno B continuaria mais disperso que o turno A e quase sem folga em relação aos limites. É preciso também descobrir e eliminar a causa da dispersão maior (veja a questão 1). *Critérios:* cálculo do escore z e da fração com o modelo normal; conclusão de que é preciso atuar na posição *e* na dispersão.
+
+### Questões objetivas
+
+**Questão 1** (objetivo 1). **Resposta: b.**
+
+- a) Incorreta. Oscilações pequenas, sem tendência nem saltos, são o padrão de causas comuns, e não de uma causa especial.
+- b) **Correta.** Reagir a cada valor como se fosse uma causa especial é ajuste excessivo: cada correção soma uma nova fonte de variação ao processo.
+- c) Incorreta. Estar dentro da especificação não elimina a variação; ela continua existindo e precisa ser conhecida para que o processo seja gerenciado.
+- d) Incorreta. Todo processo tem variação, inclusive um torno CNC; o instrumento é só uma das fontes possíveis.
+- e) Incorreta. O problema não é quem faz o ajuste, e sim ajustar o processo em resposta a variações por causas comuns.
+
+**Questão 2** (objetivo 2). **Resposta: b.** Em ordem crescente, os valores são `{python} lista(q2_ord)` mm. Amplitude = `{python} mm(q2r.maximo)` $-$ `{python} mm(q2r.minimo)` = `{python} mm(q2r.amplitude)` mm; média = `{python} mm(q2r.media, 4)` mm; soma dos quadrados dos desvios = `{python} br(q2.soma_quadrados * 1e6, 1)` $\mu$m$^2$; $s$ = raiz quadrada de (`{python} br(q2.soma_quadrados * 1e6, 1)` / 4) $\approx$ `{python} um(q2r.desvio, 1)` $\mu$m = `{python} mm(q2r.desvio, 4)` mm.
+
+- a) Incorreta. A mediana exige ordenar os dados; em ordem crescente, o valor central é `{python} mm(q2r.mediana)` mm.
+- b) **Correta**, conforme o cálculo acima.
+- c) Incorreta. Dividir por 5 dá o desvio-padrão populacional (`{python} mm(q2_pop, 4)` mm); o amostral divide por $n - 1$ = 4.
+- d) Incorreta. A média dos dois valores centrais só se usa quando $n$ é par; com cinco valores, a mediana é o terceiro valor da lista ordenada, `{python} mm(q2r.mediana)` mm.
+- e) Incorreta. A amplitude é a diferença entre o maior e o menor valor, e não entre o maior valor e a média.
+
+**Questão 3** (objetivo 3). **Resposta: c.**
+
+- a) Incorreta. A média do turno B (`{python} mm(B.media)` mm) é *maior* que a do turno A (`{python} mm(A.media)` mm); é por isso que o eixo fora está acima do LSE.
+- b) Incorreta. O histograma do turno B é visivelmente mais largo; seu desvio-padrão é cerca de `{python} br(razao_s, 1)` vezes o do turno A.
+- c) **Correta.** O turno B difere do A em posição e em dispersão, e sua cauda direita ultrapassa o LSE.
+- d) Incorreta. O histograma não mostra a ordem de produção; para ver mudanças ao longo do tempo, usa-se o gráfico de sequência.
+- e) Incorreta. Estar dentro da especificação não significa ausência de variação; o desvio-padrão do turno A é `{python} mm(A.desvio, 4)` mm.
+
+**Questão 4** (objetivos 1 e 4). **Resposta: a.** A asserção I é verdadeira: o problema não está em um eixo isolado. A asserção II também é verdadeira: o eixo `{python} e115["peca"]` está a `{python} br(z115, 1)` desvios-padrão da média do turno B, dentro da faixa de ±3s, e o modelo normal prevê cerca de `{python} pct(acimaB, 1)` dos eixos desse turno acima do LSE. E a II justifica a I: se eixos acima do LSE são uma consequência regular da posição e da dispersão do turno B, tratar um eixo isolado não muda o que o processo produz.
+
+**Questão 5** (objetivo 4). **Resposta: c.**
+
+- a) Incorreta. Média ± 3 desvios-padrão é a variação natural do processo (a voz do processo), e não a especificação.
+- b) Incorreta. Limites de controle são calculados a partir dos dados do processo (Unidade 2) e não se confundem com os limites de especificação.
+- c) **Correta.** A especificação é a voz do cliente: vem do desenho ou do projeto, não dos dados.
+- d) Incorreta. Um processo pode ter todos os itens dentro da especificação e ainda assim ser instável; estabilidade se avalia com gráficos de controle.
+- e) Incorreta. A especificação não muda com o desempenho do processo; o que muda é a capacidade de atendê-la.
 
 ## Resumo
 
-*Em breve.*
+- Todo processo varia. A pergunta do CEP é quanto dessa variação é própria do processo e quanto indica que algo mudou.
+- **Causas comuns** estão sempre presentes e geram variação estável e previsível; **causas especiais** são esporádicas e se destacam do padrão. Reagir a causas comuns como se fossem especiais (ajuste excessivo) aumenta a variação.
+- O diagrama de causa e efeito (**6M**) organiza as hipóteses sobre as fontes de variação; a investigação precisa de dados.
+- **Média** e **mediana** descrevem a posição; **amplitude** e **desvio-padrão amostral** (divisor $n - 1$) descrevem a dispersão.
+- O **histograma** mostra centro, dispersão e forma; o **gráfico de sequência** mostra a variação ao longo do tempo.
+- Num processo estável e aproximadamente normal, `{python} pct(k3, 2)` dos valores ficam em $\mu \pm 3\sigma$, a **variação natural** do processo.
+- **Limites de especificação** (voz do cliente) não são **variação natural** (voz do processo) nem **limites de controle** (Unidade 2).
+- Na Usinagem Horizonte, o turno B está `{python} mm(dif_media)` mm acima do turno A e é mais disperso; sua variação natural ultrapassa o LSE, e o modelo normal estima cerca de `{python} pct(acimaB, 1)` de eixos grandes demais. O eixo `{python} e115["peca"]` não foi um acidente.
+
+**Na próxima unidade**, Marina passa a medir cinco eixos a cada hora e monta seus primeiros gráficos de controle, para saber *quando* o processo muda.
+
+## Referências {.unnumbered}
+
+COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico de qualidade**. 2. ed. São Paulo: Atlas, 2005.
+
+MONTGOMERY, D. C. **Introduction to statistical quality control**. 7. ed. Hoboken: John Wiley & Sons, 2013.
+
+NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: <https://www.itl.nist.gov/div898/handbook/>. Acesso em: 11 dez. 2026.
+
+SHEWHART, W. A. **Economic control of quality of manufactured product**. New York: D. Van Nostrand, 1931.
+
+Para aprofundar os temas desta unidade, veja os capítulos introdutórios de Costa, Epprecht e Carpinetti (2005) e de Montgomery (2013).
