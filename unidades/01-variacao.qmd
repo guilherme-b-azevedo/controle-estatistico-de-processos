@@ -409,10 +409,9 @@ A simulação desta unidade está disponível na versão online do curso: <https
 
 ## Planilha
 
-::: {.callout-note}
-## Em preparação
-A planilha desta unidade (.xlsx, sem macros, para Excel e LibreOffice Calc) está em preparação. Ela trará os `{python} 2 * N` diâmetros do arquivo de dados, o cálculo da média, da mediana, da amplitude e do desvio-padrão de cada turno com fórmulas visíveis, os histogramas por turno e a estimativa da fração fora da especificação pelo modelo normal. Enquanto isso, você pode baixar os dados em [u1_diametros.csv](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/dados/u1_diametros.csv).
-:::
+Baixe a planilha desta unidade: [[u1_variacao.xlsx](../planilhas/u1_variacao.xlsx)]{.content-visible when-format="html"}[[u1_variacao.xlsx](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/planilhas/u1_variacao.xlsx)]{.content-visible unless-format="html"} (para Excel e LibreOffice Calc, sem macros). Ela traz os `{python} 2 * N` diâmetros do arquivo de dados e refaz, com fórmulas visíveis, a @tbl-turnos, os Exemplos 1 e 3, os histogramas por turno e o gráfico de sequência.
+
+Comece pela aba **Leia-me**, que descreve cada aba. Clique em uma célula calculada para ver a fórmula. Na aba **Parâmetros**, os limites de especificação ficam em células amarelas: mude o LSE, por exemplo, e acompanhe na aba **Resumo** como a fração estimada fora da especificação se altera.
 
 No Excel em português, as funções correspondentes são `MÉDIA`, `MED`, `MÁXIMO` e `MÍNIMO` (para a amplitude), `DESVPAD.A` (desvio-padrão amostral) e `DIST.NORMP.N` (normal padrão acumulada).
 
