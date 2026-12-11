@@ -39,6 +39,7 @@ execute:
 format:
   html:
     theme: cosmo
+    css: styles.css
     toc: true
     toc-title: "Nesta página"
     number-depth: 2

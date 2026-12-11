@@ -1,0 +1,13 @@
+/* Observable Inputs give buttons `color: inherit`, which beats Bootstrap's `.btn`
+   colour and leaves the label of Quarto's dark `.btn-quarto` invisible (dark on dark).
+   Restore the colours Bootstrap defines for the button and its states. */
+.btn.btn-quarto {
+  color: var(--bs-btn-color);
+}
+.btn.btn-quarto:hover,
+.btn.btn-quarto:focus-visible {
+  color: var(--bs-btn-hover-color);
+}
+.btn.btn-quarto:active {
+  color: var(--bs-btn-active-color);
+}
