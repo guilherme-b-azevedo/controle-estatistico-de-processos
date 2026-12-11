@@ -30,7 +30,7 @@ O diâmetro é medido com um micrômetro digital de resolução 0,001 mm.
 
 ## O que acontece em cada unidade
 
-1. **Variação e por que ela importa.** A montadora reclama: algumas buchas não entram nos eixos. Marina mede `{python} D.U1_PER_SHIFT` eixos de cada turno e confirma que não existem dois eixos iguais. Quanto dessa variação é normal, e quanto não é?
+1. **Variação e por que ela importa.** A montadora reclama: algumas buchas não entram nos eixos. Marina mede `{python} D.U1_PER_SHIFT` eixos de cada turno e confirma que não existem dois eixos exatamente iguais. Quanto dessa variação é normal, e quanto não é?
 2. **Gráficos de controle para variáveis.** Marina passa a medir cinco eixos a cada hora e monta seus primeiros gráficos de controle. Numa versão especial do eixo, feita em lotes pequenos, só dá para medir um eixo por lote, e o gráfico precisa ser outro.
 3. **Gráficos de controle para atributos.** Riscos, rebarbas e marcas de ferramenta não se medem com micrômetro: contam-se. A inspeção visual registra quantos eixos saem com defeito a cada dia e quantos defeitos aparecem em amostras de dez eixos.
 4. **Capacidade do processo.** Depois das melhorias, o processo está estável. A montadora quer saber se ele é capaz de atender à especificação, e com que folga.

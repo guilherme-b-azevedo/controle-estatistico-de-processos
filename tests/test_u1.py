@@ -51,12 +51,25 @@ def test_normal_helpers():
 # The unit text is written around these facts; if the data change, the text must change too.
 
 
-def test_story_one_oversized_shaft_inside_shift_b_natural_variation(rows):
+def test_story_one_oversized_shaft_is_what_shift_b_predicts(rows):
+    # The text argues from the expected count, not from "z < 3".
     fora = u1.fora_da_especificacao(rows)
     assert len(fora) == 1 and fora[0]["turno"] == "B"
     b = u1.resumir(u1.por_turno(rows)["B"])
     assert b.superior_3s > D.USL_MM, "shift B natural variation must cross the USL"
-    assert u1.z(fora[0]["diametro_mm"], b.media, b.desvio) < 3
+    esperados = D.U1_PER_SHIFT * u1.fracao_acima(D.USL_MM, b.media, b.desvio)
+    assert 0.5 <= esperados <= 1.5, "finding one oversized shaft in 60 must be the expected outcome"
+
+
+def test_story_shaft_115_sits_near_the_3s_boundary(rows):
+    # The text says it is about 3 s from the mean, with or without itself in the estimate.
+    e = u1.fora_da_especificacao(rows)[0]
+    b_rows = [r["diametro_mm"] for r in rows if r["turno"] == "B"]
+    com = u1.resumir(b_rows)
+    sem = u1.resumir([v for r, v in zip([r for r in rows if r["turno"] == "B"], b_rows) if r["peca"] != e["peca"]])
+    z_com = u1.z(e["diametro_mm"], com.media, com.desvio)
+    z_sem = u1.z(e["diametro_mm"], sem.media, sem.desvio)
+    assert 2.5 < z_com < 3 < z_sem < 3.5
 
 
 def test_story_shift_a_natural_variation_fits_the_specification(rows):

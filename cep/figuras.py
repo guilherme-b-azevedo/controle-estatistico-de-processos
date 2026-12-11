@@ -16,7 +16,7 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from cep import datasets as D
 from cep import u1
-from cep.fmt import br
+from cep.fmt import br, pct
 
 COR = {"A": "#257de0", "B": "#f47230"}
 TINTA = "#191919"
@@ -234,7 +234,7 @@ def sequencia():
                     ha="right", va="center", fontsize=8.5, color=TINTA)
     meio = u1.carregar()[D.U1_PER_SHIFT - 1]["peca"] + 0.5
     ax.axvline(meio, color=TINTA_2, lw=0.8)
-    ax.set_xlabel("Eixo (ordem de medição)")
+    ax.set_xlabel("Eixo (ordem de produção)")
     ax.set_ylabel("Diâmetro (mm)")
     ax.yaxis.set_major_formatter(_virgula(2))
     ax.set_ylim(D.LSL_MM - 0.012, D.USL_MM + 0.024)
@@ -297,13 +297,19 @@ def especificacao_vs_processo():
         if t == "B":
             m = xx >= D.USL_MM
             ax.fill_between(xx[m], dens[m], color=COR[t], alpha=0.45, lw=0, zorder=2)
+            acima = u1.fracao_acima(D.USL_MM, r.media, r.desvio)
+            alvo = D.USL_MM + 0.003
+            y_alvo = float(np.interp(alvo, xx, dens)) * 0.5
+            ax.annotate(f"≈ {pct(acima, 1)} acima do LSE", xy=(alvo, y_alvo),
+                        xytext=(D.USL_MM + 0.008, 0.45 * dens.max()), fontsize=8.5, color=TINTA,
+                        arrowprops=dict(arrowstyle="->", color=TINTA, lw=1), zorder=5)
     # natural variation bars (mean +/- 3s)
     for i, t in enumerate(u1.TURNOS):
         r = u1.resumir(dados[t])
         y = -0.10 * topo - i * 0.10 * topo
         ax.plot([r.inferior_3s, r.superior_3s], [y, y], color=COR[t], lw=5, solid_capstyle="butt", zorder=3)
         ax.plot([r.media], [y], marker="|", ms=14, mew=2, color=TINTA, zorder=4)
-        ax.text(r.superior_3s + 0.002, y, f"{t}: média ± 3s", va="center", fontsize=8.5, color=TINTA)
+        ax.text(xx[0] + 0.002, y, f"{t}: média ± 3s", va="center", ha="left", fontsize=8.5, color=TINTA)
     ax.axhline(0, color=TINTA_2, lw=0.8)
     ax.set_ylim(-0.27 * topo, topo * 1.12)
     ax.set_yticks([])

@@ -3,6 +3,8 @@
 ```{python}
 from math import comb
 
+from IPython.display import Markdown
+
 import matplotlib.pyplot as plt
 
 from cep import datasets as D
@@ -40,6 +42,10 @@ zB_centrado = TOL / B.desvio
 abaixoB = u1.fracao_abaixo(LIE, B.media, B.desvio)
 acimaA = u1.fracao_acima(LSE, A.media, A.desvio)
 z115 = u1.z(e115["diametro_mm"], B.media, B.desvio)
+B_sem115 = u1.resumir([r["diametro_mm"] for r in linhas if r["turno"] == "B" and r["peca"] != e115["peca"]])
+z115_sem = u1.z(e115["diametro_mm"], B_sem115.media, B_sem115.desvio)
+esperados_B = N * acimaB  # expected oversized shafts among N, normal model
+formula_tab = Markdown(f"`=1-DIST.NORMP.N({br(zB, 2)};VERDADEIRO)`")
 razao_s = B.desvio / A.desvio
 dif_media = B.media - A.media
 k1, k2, k3 = (u1.dentro_de_k_sigmas(k) for k in (1, 2, 3))
@@ -122,7 +128,7 @@ O diagrama não diz qual causa é a verdadeira. Ele organiza as hipóteses para 
 Walter A. Shewhart, que trabalhava nos laboratórios da Bell Telephone, esboçou o primeiro gráfico de controle em um memorando de 1924 e propôs uma distinção que é a base de todo o CEP: a variação devida ao acaso e a variação devida a causas atribuíveis (SHEWHART, 1931; NIST/SEMATECH, 2012). Hoje, é comum chamá-las assim:
 
 - **Causas comuns** (também chamadas de aleatórias ou naturais): muitas pequenas influências que estão sempre presentes, como pequenas vibrações, variações mínimas na dureza da barra ou oscilações de temperatura ao longo do dia. Nenhuma delas, sozinha, tem efeito grande, e juntas produzem uma variação estável e previsível dentro de uma faixa.
-- **Causas especiais** (também chamadas de atribuíveis): fatores que não fazem parte do funcionamento habitual do processo e aparecem de vez em quando, como uma pastilha trocada e mal ajustada, um lote de barras de outro fornecedor ou um erro no programa CNC. Elas produzem mudanças que se destacam do padrão habitual.
+- **Causas especiais** (também chamadas de atribuíveis): fatores que não fazem parte do funcionamento habitual do processo e aparecem de vez em quando, ou só sob uma condição específica (um turno, um lote, uma máquina), como uma pastilha trocada e mal ajustada, um lote de barras de outro fornecedor ou um erro no programa CNC. Elas produzem mudanças que se destacam do padrão habitual.
 
 Um processo que opera apenas com causas comuns é chamado de **estável** ou **sob controle estatístico**. Isso não quer dizer que ele seja bom: quer dizer que ele é previsível. A @fig-causas mostra a diferença.
 
@@ -137,14 +143,14 @@ A distinção muda a forma de agir (@tbl-causas):
 
 | | Causas comuns | Causas especiais |
 |---|---|---|
-| Como aparecem | Sempre presentes, cada uma com efeito pequeno | Esporádicas, com efeito que se destaca |
+| Como aparecem | Sempre presentes, cada uma com efeito pequeno | Esporádicas ou ligadas a uma condição específica, com efeito que se destaca |
 | O processo fica | Estável e previsível | Instável e imprevisível |
 | Como reduzir | Mudar o sistema (máquina, método, material), em geral com decisão da gestão | Encontrar e remover a causa, em geral por quem está na linha |
 | Erro típico | Reagir a cada ponto, ajustando a máquina toda hora | Achar que "é normal" e não investigar |
 
 : Comparação entre causas comuns e causas especiais de variação. {#tbl-causas}
 
-O erro típico da primeira coluna tem nome: **ajuste excessivo**. Se o operador corrige o offset da ferramenta a cada eixo que sai um pouco acima do nominal, ele trata causas comuns como se fossem especiais. Cada correção acrescenta uma nova fonte de variação, e o processo tende a variar *mais*, não menos.
+O erro típico da coluna das causas comuns tem nome: **ajuste excessivo**. Se o operador corrige o *offset* da ferramenta a cada eixo que sai um pouco acima do nominal, ele trata causas comuns como se fossem especiais. Cada correção acrescenta uma nova fonte de variação, e o processo tende a variar *mais*, não menos.
 
 ### Descrevendo a variação: posição e dispersão
 
@@ -168,7 +174,7 @@ O termo dentro da raiz é a **variância amostral** ($s^2$). O desvio-padrão te
 
 ::: {.callout-tip}
 ## Por que dividir por $n - 1$?
-Os desvios são calculados em relação à média da própria amostra, que fica sempre "no meio" dos dados. Por isso, a soma dos quadrados dos desvios tende a ser um pouco menor do que seria se usássemos a média verdadeira do processo, que não conhecemos. Dividir por $n - 1$, e não por $n$, compensa essa tendência. No Excel em português, use `DESVPAD.A` (amostral), e não `DESVPAD.P` (populacional).
+Os desvios são calculados em relação à média da própria amostra, que fica sempre "no meio" dos dados. Por isso, a soma dos quadrados dos desvios é sempre menor ou igual à que obteríamos com a média verdadeira do processo, que não conhecemos. Dividir por $n - 1$, e não por $n$, compensa essa diferença, em média. No Excel em português, use `DESVPAD.A` (amostral), e não `DESVPAD.P` (populacional).
 :::
 
 Na notação usual, letras latinas ($\bar{x}$, $s$) indicam valores calculados a partir de uma amostra, e letras gregas ($\mu$, $\sigma$) indicam os valores verdadeiros do processo, que só podemos estimar.
@@ -189,7 +195,7 @@ Os histogramas contam uma história clara:
 - o turno A tem média de `{python} mm(A.media)` mm e desvio-padrão de `{python} mm(A.desvio, 4)` mm. Todos os seus eixos estão dentro da especificação, com folga dos dois lados;
 - o turno B tem média de `{python} mm(B.media)` mm, ou seja, `{python} mm(dif_media)` mm acima da do turno A, e desvio-padrão de `{python} mm(B.desvio, 4)` mm, cerca de `{python} br(razao_s, 1)` vezes o do turno A. A distribuição está deslocada para cima *e* mais espalhada, e a cauda direita ultrapassa o LSE.
 
-Os dois histogramas têm um formato aproximado de sino, com mais eixos perto do centro e menos nas pontas. Com `{python} N` valores por turno, não se deve dar importância a irregularidades pequenas, como uma classe um pouco mais baixa que as vizinhas: elas mudam de uma amostra para outra.
+Os dois histogramas têm um formato aproximado de sino, com mais eixos perto do centro e menos nas pontas. Com `{python} N` valores por turno, não se deve dar importância a irregularidades pequenas, como uma classe um pouco mais baixa que as vizinhas: elas mudam de uma amostra para outra. É o caso da classe mais baixa perto do centro do histograma do turno B, que não indica dois processos misturados.
 
 ### Gráfico de sequência: a variação no tempo
 
@@ -197,14 +203,14 @@ O histograma perde uma informação importante: a **ordem** em que os eixos fora
 
 ```{python}
 #| label: fig-sequencia
-#| fig-cap: "Gráfico de sequência de todos os eixos medidos, na ordem de medição. As linhas contínuas são as medianas de cada turno; as tracejadas, os limites de especificação. O eixo fora da especificação está circulado."
+#| fig-cap: "Gráfico de sequência de todos os eixos medidos, na ordem de produção. As linhas contínuas são as medianas de cada turno; as tracejadas, os limites de especificação. O eixo fora da especificação está circulado."
 #| fig-alt: "Gráfico de pontos ligados por linhas, com o número do eixo no eixo horizontal e o diâmetro no vertical. Os eixos do turno A, em azul, oscilam em torno de sua mediana. Os do turno B, em laranja, oscilam em torno de uma mediana mais alta, com mais espalhamento. Um eixo do turno B está acima do limite superior e aparece circulado."
 F.sequencia(); plt.show()
 ```
 
 Dentro de cada turno, os pontos sobem e descem sem padrão evidente: nenhuma tendência de crescimento, nenhum salto no meio do turno. A mudança acontece *entre* os turnos: a mediana passa de `{python} mm(A.mediana)` mm para `{python} mm(B.mediana)` mm, e a faixa ocupada pelos pontos se alarga. O eixo `{python} e115["peca"]`, com `{python} mm(e115["diametro_mm"])` mm, é o único acima do LSE.
 
-Uma diferença sistemática entre turnos sugere uma **causa especial ligada ao turno B**: algo que acontece à tarde e não de manhã. Pode ser o aquecimento do torno ao longo do dia, um procedimento de troca de pastilha diferente, a temperatura do galpão ou até o modo de medir. O diagrama da @fig-ishikawa é o ponto de partida para investigar.
+Uma diferença sistemática entre turnos sugere uma **causa especial ligada ao turno B**: algo que acontece à tarde e à noite, e não de manhã. Pode ser o aquecimento do torno ao longo do dia, um procedimento de troca de pastilha diferente, a temperatura do galpão ou até o modo de medir. O diagrama da @fig-ishikawa é o ponto de partida para investigar.
 
 ::: {.callout-warning}
 ## Gráfico de sequência não é gráfico de controle
@@ -234,11 +240,11 @@ Para saber a que distância um valor $x$ está da média, em número de desvios-
 
 $$z = \frac{x - \mu}{\sigma}$$
 
-Com o escore z e uma tabela da normal padrão (ou a função `DIST.NORMP.N` do Excel em português), estima-se a fração de valores acima ou abaixo de qualquer limite.
+Com o escore z e uma tabela da normal padrão, estima-se a fração de valores acima ou abaixo de qualquer limite. No Excel em português, a fração acima de z é dada por `=1-DIST.NORMP.N(z;VERDADEIRO)`, com o valor de z no lugar da letra.
 
 ::: {.callout-note}
 ## Nem todo processo é normal
-A normal é um modelo, não uma lei. Antes de usá-la, olhe o histograma: assimetrias fortes, dois picos ou valores cortados em um limite indicam que o modelo não serve, ou que há mais de um processo misturado nos dados.
+A normal é um modelo, não uma lei. Antes de usá-la, olhe o histograma: assimetrias fortes, dois picos bem separados ou valores cortados em um limite indicam que o modelo não serve, ou que há mais de um processo misturado nos dados.
 :::
 
 ### Especificação não é variação natural
@@ -260,11 +266,11 @@ F.especificacao_vs_processo(); plt.show()
 - **Turno A:** a variação natural vai de `{python} mm(A.inferior_3s)` mm a `{python} mm(A.superior_3s)` mm e cabe com folga na especificação.
 - **Turno B:** a variação natural vai de `{python} mm(B.inferior_3s)` mm a `{python} mm(B.superior_3s)` mm e ultrapassa o LSE. Mesmo sem nenhum evento raro, o turno B produz, de forma regular, alguns eixos grandes demais.
 
-Essa é a resposta para Rafael: o eixo `{python} e115["peca"]` não foi "um eixo ruim". Ele está dentro da variação natural do turno B, e outros como ele vão aparecer enquanto a média e a dispersão desse turno não mudarem. Separar o eixo e seguir em frente não resolve o problema: é preciso descobrir o que diferencia o turno B.
+Essa é a resposta para Rafael: o eixo `{python} e115["peca"]` não foi "um eixo ruim". Ele fica perto do limite da variação natural do turno B, e o modelo normal prevê cerca de `{python} pct(acimaB, 1)` de eixos acima do LSE, ou cerca de `{python} br(esperados_B, 1)` eixo a cada `{python} N` medidos. Outros como ele vão aparecer enquanto a média e a dispersão desse turno não mudarem. Separar o eixo e seguir em frente não resolve o problema: é preciso descobrir o que diferencia o turno B.
 
 ::: {.callout-important}
 ## Limites de especificação, variação natural e limites de controle
-São três coisas diferentes. Os **limites de especificação** vêm do cliente. A **variação natural** ($\mu \pm 3\sigma$) descreve os valores individuais de um processo estável. Os **limites de controle**, tema da Unidade 2, são calculados a partir dos dados do processo e servem para detectar causas especiais. Nunca use os limites de especificação como se fossem limites de controle.
+São três coisas diferentes. Os **limites de especificação** vêm do cliente. A **variação natural** ($\mu \pm 3\sigma$) descreve os valores individuais de um processo estável. Os **limites de controle**, tema da Unidade 2, são calculados a partir dos dados do processo e servem para detectar causas especiais. Eles também ficam a ±3 desvios-padrão do centro, mas da estatística colocada no gráfico (por exemplo, a média de um subgrupo de cinco eixos), e não dos valores individuais. Nunca use os limites de especificação como se fossem limites de controle.
 :::
 
 As estimativas desta seção supõem que cada turno é estável e que a normal descreve bem os dados. Verificar a estabilidade é o trabalho dos gráficos de controle (Unidade 2), e medir formalmente se um processo "cabe" na especificação é o trabalho dos índices de capacidade (Unidade 4).
@@ -337,13 +343,13 @@ $$z = \frac{\text{LSE} - \bar{x}}{s}$$
 
 o que dá $z$ = (`{python} mm(LSE)` $-$ `{python} mm(B.media, 4)`) / `{python} mm(B.desvio, 5)` $\approx$ `{python} br(zB, 2)`.
 
-Pela tabela da normal padrão (ou com `DIST.NORMP.N`), a fração acima de $z$ = `{python} br(zB, 2)` é de aproximadamente `{python} pct(acimaB_tab, 2)`. Ou seja, cerca de `{python} br(1000 * acimaB_tab, 0)` eixos a cada mil produzidos no turno B ficariam grandes demais. Abaixo do LIE, a fração estimada é desprezível (`{python} pct(abaixoB, 3)`).
+Pela tabela da normal padrão, com $z$ arredondado para `{python} br(zB, 2)`, a fração acima do LSE é de aproximadamente `{python} pct(acimaB_tab, 2)`; no Excel, `{python} formula_tab` dá o mesmo valor. Usando o z sem arredondar, como faz a planilha da unidade, o resultado é `{python} pct(acimaB, 2)`. Nos dois casos, cerca de `{python} br(1000 * acimaB_tab, 0)` eixos a cada mil produzidos no turno B ficariam grandes demais. Abaixo do LIE, a fração estimada é desprezível (`{python} pct(abaixoB, 3)`).
 
-Marina encontrou `{python} foraB` eixo fora em `{python} N` (`{python} pct(foraB / N, 2)`), valor compatível com a estimativa. Se a fração verdadeira for de cerca de `{python} pct(acimaB, 1)`, a probabilidade de encontrar de zero a dois eixos fora em `{python} N` é de cerca de `{python} pct(ate_dois, 0)`.
+Com cerca de `{python} pct(acimaB, 1)` acima do LSE, esperam-se cerca de `{python} br(esperados_B, 1)` eixo fora a cada `{python} N` medidos. Marina encontrou um eixo fora em `{python} N` (`{python} pct(foraB / N, 2)`): exatamente o esperado. Com essa fração, a probabilidade de encontrar de zero a dois eixos fora em `{python} N` é de cerca de `{python} pct(ate_dois, 0)`.
 
 Para o turno A, a mesma conta dá `{python} br(acimaA * 1e6, 2)` eixo por milhão acima do LSE: praticamente zero.
 
-**Interpretação.** O eixo `{python} e115["peca"]` está a `{python} br(z115, 1)` desvios-padrão da média do turno B, portanto *dentro* da faixa de ±3 desvios-padrão. Ele não é um ponto estranho ao turno B: é consequência previsível da posição e da dispersão desse turno.
+**Interpretação.** O eixo `{python} e115["peca"]` não é um ponto estranho ao turno B: com a posição e a dispersão desse turno, a variação natural ultrapassa o LSE, e encontrar um eixo acima dele numa amostra de `{python} N` é o que o modelo prevê. Repare que o argumento se apoia na contagem esperada, e não em saber se o eixo fica a mais ou a menos de 3 desvios-padrão da média. Esse eixo está muito perto dessa fronteira: a `{python} br(z115, 1)` desvios-padrão da média calculada com ele, e a `{python} br(z115_sem, 1)` da média calculada sem ele. Com poucos dados, um único valor extremo pesa nas próprias estimativas.
 
 ## Simulação
 
@@ -413,7 +419,7 @@ Baixe a planilha desta unidade: [[u1_variacao.xlsx](../planilhas/u1_variacao.xls
 
 Comece pela aba **Leia-me**, que descreve cada aba. Clique em uma célula calculada para ver a fórmula. Na aba **Parâmetros**, os limites de especificação ficam em células amarelas: mude o LSE, por exemplo, e acompanhe na aba **Resumo** como a fração estimada fora da especificação se altera.
 
-No Excel em português, as funções correspondentes são `MÉDIA`, `MED`, `MÁXIMO` e `MÍNIMO` (para a amplitude), `DESVPAD.A` (desvio-padrão amostral) e `DIST.NORMP.N` (normal padrão acumulada).
+No Excel em português, as funções correspondentes são `MÉDIA`, `MED`, `MÁXIMO` e `MÍNIMO` (para a amplitude), `DESVPAD.A` (desvio-padrão amostral), `DIST.NORMP.N` (normal padrão acumulada) e `CONT.SES` (contagem com condições, usada nos histogramas).
 
 ::: {.callout-tip collapse="true"}
 ## Para quem programa: os cálculos da unidade em Python
@@ -455,7 +461,7 @@ print(f"Turno B: z = {z:.2f}")
 print(f"Fração estimada acima do LSE: {1 - modelo.cdf(LSE):.2%}")
 ```
 
-O resultado difere um pouco do Exemplo 3 porque aqui o escore z não é arredondado para duas casas antes de consultar a normal.
+O resultado coincide com o do Exemplo 3 calculado com o z sem arredondar (o mesmo da planilha) e difere um pouco do valor da tabela, que usa o z arredondado para duas casas. Repare também que o Python escreve os números com ponto decimal, e não com vírgula.
 
 Os gráficos desta unidade foram feitos com matplotlib; o código está em [cep/figuras.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/figuras.py).
 :::
@@ -470,10 +476,10 @@ Os gráficos desta unidade foram feitos com matplotlib; o código está em [cep/
 
 ## Questões objetivas
 
-**Questão 1.** Na linha do turno A, os diâmetros oscilam alguns milésimos de milímetro de um eixo para outro, sem tendência nem saltos, e todos ficam dentro da especificação. Um operador propõe corrigir o offset da ferramenta sempre que um eixo sair acima do nominal. Sobre essa situação, é correto afirmar que:
+**Questão 1.** Na linha do turno A, os diâmetros oscilam alguns milésimos de milímetro de um eixo para outro, sem tendência nem saltos, e todos ficam dentro da especificação. Um operador propõe corrigir o *offset* da ferramenta sempre que um eixo sair acima do nominal. Sobre essa situação, é correto afirmar que:
 
 a) a oscilação indica uma causa especial, e a correção a cada eixo é a ação adequada para eliminá-la.
-b) a oscilação é típica de causas comuns, e corrigir o offset a cada eixo tende a aumentar a variação do processo.
+b) a oscilação é típica de causas comuns, e corrigir o *offset* a cada eixo tende a aumentar a variação do processo.
 c) como todos os eixos estão dentro da especificação, o processo não tem variação que mereça atenção.
 d) a oscilação só pode ser atribuída ao micrômetro, pois um torno CNC produz eixos idênticos.
 e) a correção é adequada desde que seja feita apenas pelo supervisor, e não pelo operador.
@@ -500,7 +506,7 @@ I. Separar o eixo `{python} e115["peca"]` e investigar apenas esse eixo não res
 
 **PORQUE**
 
-II. O diâmetro do eixo `{python} e115["peca"]` está dentro da variação natural do turno B (média ± 3s); por isso, eixos acima do LSE continuarão aparecendo enquanto a média e a dispersão desse turno não mudarem.
+II. A variação natural do turno B (média ± 3s) ultrapassa o LSE; por isso, eixos acima do LSE continuarão aparecendo enquanto a média e a dispersão desse turno não mudarem.
 
 A respeito dessas asserções, assinale a opção correta.
 
@@ -522,9 +528,9 @@ e) devem ser recalculados sempre que o desvio-padrão do processo mudar.
 
 ### Questões de autoestudo
 
-**Questão 1** (objetivo 1). *Resposta esperada:* três causas plausíveis, cada uma em uma categoria diferente, com uma forma de verificação baseada em dados. Exemplos: **máquina**, o torno aquece ao longo do dia e a dilatação altera o diâmetro (verificar: medir alguns eixos a cada hora e ver se o diâmetro acompanha o tempo de operação); **mão de obra**, a troca de pastilha à tarde segue outro procedimento de ajuste do offset (verificar: comparar os diâmetros logo antes e logo depois de cada troca, por turno); **medição**, no turno B as peças são medidas ainda quentes (verificar: medir os mesmos eixos quentes e depois de resfriados); **material**, o turno B usa barras de outro lote (verificar: registrar o lote de cada eixo e comparar). *Critérios:* causas coerentes com os dois sintomas (média mais alta *e* mais dispersão); verificação com coleta de dados, e não com opinião. Respostas que atribuem tudo a "um eixo ruim" não atendem ao enunciado.
+**Questão 1** (objetivo 1). *Resposta esperada:* três causas plausíveis, cada uma em uma categoria diferente, com uma forma de verificação baseada em dados. Exemplos: **máquina**, o torno aquece ao longo do dia e a dilatação altera o diâmetro (verificar: medir alguns eixos a cada hora e ver se o diâmetro acompanha o tempo de operação); **mão de obra**, a troca de pastilha à tarde segue outro procedimento de ajuste do *offset* (verificar: comparar os diâmetros logo antes e logo depois de cada troca, por turno); **medição**, no turno B as peças são medidas ainda quentes (verificar: medir os mesmos eixos quentes e depois de resfriados); **material**, o turno B usa barras de outro lote (verificar: registrar o lote de cada eixo e comparar). *Critérios:* causas coerentes com os dois sintomas (média mais alta *e* mais dispersão); verificação com coleta de dados, e não com opinião. Respostas que atribuem tudo a "um eixo ruim" não atendem ao enunciado.
 
-**Questão 2** (objetivo 2). *Resposta esperada:* média `{python} mm(aq.media)` mm; mediana `{python} mm(aq.mediana)` mm; amplitude `{python} mm(aq.amplitude)` mm; desvio-padrão amostral `{python} mm(aq.desvio, 4)` mm. Os valores diferem dos calculados com os `{python} N` eixos (média `{python} mm(B.media)` mm, desvio-padrão `{python} mm(B.desvio, 4)` mm) porque dez eixos formam uma amostra pequena: cada amostra dá estimativas um pouco diferentes, e amostras maiores dão estimativas mais estáveis. A amplitude, em especial, tende a ser menor em amostras menores. *Critérios:* cálculos corretos (desvio-padrão com divisor $n - 1$) e explicação baseada na variação entre amostras.
+**Questão 2** (objetivo 2). *Resposta esperada:* média `{python} mm(aq.media, 4)` mm; mediana `{python} mm(aq.mediana, 4)` mm; amplitude `{python} mm(aq.amplitude)` mm; desvio-padrão amostral `{python} mm(aq.desvio, 4)` mm. Os valores diferem dos calculados com os `{python} N` eixos (média `{python} mm(B.media)` mm, desvio-padrão `{python} mm(B.desvio, 4)` mm) porque dez eixos formam uma amostra pequena: cada amostra dá estimativas um pouco diferentes, e amostras maiores dão estimativas mais estáveis. A amplitude, em especial, tende a ser menor em amostras menores. *Critérios:* cálculos corretos (desvio-padrão com divisor $n - 1$) e explicação baseada na variação entre amostras.
 
 **Questão 3** (objetivo 4). *Resposta esperada:* com média `{python} mm(NOM)` mm e desvio-padrão `{python} mm(B.desvio, 5)` mm, a variação natural iria de `{python} mm(B_centrado_inf)` mm a `{python} mm(B_centrado_sup)` mm, quase toda a faixa de especificação. Cada limite ficaria a $z$ = `{python} mm(TOL)` / `{python} mm(B.desvio, 5)` $\approx$ `{python} br(zB_centrado, 2)` desvios-padrão do centro, e a fração estimada fora (somando os dois lados) seria de cerca de `{python} pct(foraB_centrado, 1)`, contra cerca de `{python} pct(acimaB + abaixoB, 1)` antes do ajuste. A centralização ajuda, mas não basta: o turno B continuaria mais disperso que o turno A e quase sem folga em relação aos limites. É preciso também descobrir e eliminar a causa da dispersão maior (veja a questão 1). *Critérios:* cálculo do escore z e da fração com o modelo normal; conclusão de que é preciso atuar na posição *e* na dispersão.
 
@@ -554,7 +560,12 @@ e) devem ser recalculados sempre que o desvio-padrão do processo mudar.
 - d) Incorreta. O histograma não mostra a ordem de produção; para ver mudanças ao longo do tempo, usa-se o gráfico de sequência.
 - e) Incorreta. Estar dentro da especificação não significa ausência de variação; o desvio-padrão do turno A é `{python} mm(A.desvio, 4)` mm.
 
-**Questão 4** (objetivos 1 e 4). **Resposta: a.** A asserção I é verdadeira: o problema não está em um eixo isolado. A asserção II também é verdadeira: o eixo `{python} e115["peca"]` está a `{python} br(z115, 1)` desvios-padrão da média do turno B, dentro da faixa de ±3s, e o modelo normal prevê cerca de `{python} pct(acimaB, 1)` dos eixos desse turno acima do LSE. E a II justifica a I: se eixos acima do LSE são uma consequência regular da posição e da dispersão do turno B, tratar um eixo isolado não muda o que o processo produz.
+**Questão 4** (objetivos 1 e 4). **Resposta: a.** A asserção I é verdadeira: o problema não está em um eixo isolado. A asserção II também é verdadeira: a variação natural do turno B vai até `{python} mm(B.superior_3s)` mm, acima do LSE (`{python} mm(LSE)` mm), e o modelo normal prevê cerca de `{python} pct(acimaB, 1)` dos eixos desse turno acima do LSE, cerca de `{python} br(esperados_B, 1)` eixo a cada `{python} N`. E a II justifica a I: se eixos acima do LSE são uma consequência regular da posição e da dispersão do turno B, tratar um eixo isolado não muda o que o processo produz.
+
+- b) Incorreta. A II não é um fato à parte: ela explica justamente por que separar um eixo não resolve.
+- c) Incorreta. A II é verdadeira: o limite superior da variação natural do turno B fica acima do LSE.
+- d) Incorreta. A I é verdadeira: separar o eixo não muda a posição nem a dispersão do turno B.
+- e) Incorreta. As duas asserções são verdadeiras.
 
 **Questão 5** (objetivo 4). **Resposta: c.**
 
@@ -567,7 +578,7 @@ e) devem ser recalculados sempre que o desvio-padrão do processo mudar.
 ## Resumo
 
 - Todo processo varia. A pergunta do CEP é quanto dessa variação é própria do processo e quanto indica que algo mudou.
-- **Causas comuns** estão sempre presentes e geram variação estável e previsível; **causas especiais** são esporádicas e se destacam do padrão. Reagir a causas comuns como se fossem especiais (ajuste excessivo) aumenta a variação.
+- **Causas comuns** estão sempre presentes e geram variação estável e previsível; **causas especiais** são esporádicas ou ligadas a uma condição específica e se destacam do padrão. Reagir a causas comuns como se fossem especiais (ajuste excessivo) aumenta a variação.
 - O diagrama de causa e efeito (**6M**) organiza as hipóteses sobre as fontes de variação; a investigação precisa de dados.
 - **Média** e **mediana** descrevem a posição; **amplitude** e **desvio-padrão amostral** (divisor $n - 1$) descrevem a dispersão.
 - O **histograma** mostra centro, dispersão e forma; o **gráfico de sequência** mostra a variação ao longo do tempo.
@@ -581,9 +592,9 @@ e) devem ser recalculados sempre que o desvio-padrão do processo mudar.
 
 COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico de qualidade**. 2. ed. São Paulo: Atlas, 2005.
 
-MONTGOMERY, D. C. **Introduction to statistical quality control**. 7. ed. Hoboken: John Wiley & Sons, 2013.
+MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
 
-NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: <https://www.itl.nist.gov/div898/handbook/>. Acesso em: 11 dez. 2026.
+NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 11 dez. 2026.
 
 SHEWHART, W. A. **Economic control of quality of manufactured product**. New York: D. Van Nostrand, 1931.
 
