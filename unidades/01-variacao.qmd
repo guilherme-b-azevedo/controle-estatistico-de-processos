@@ -131,7 +131,7 @@ O diagrama não diz qual causa é a verdadeira. Ele organiza as hipóteses para 
 
 ### Causas comuns e causas especiais
 
-Walter A. Shewhart, que trabalhava na Western Electric, empresa cujo departamento de engenharia daria origem, em 1925, aos Bell Telephone Laboratories, esboçou o primeiro gráfico de controle em um memorando de 1924 e propôs uma distinção que é a base de todo o CEP: a variação devida ao acaso e a variação devida a causas atribuíveis (SHEWHART, 1931; NIST/SEMATECH, 2012). Hoje, é comum chamá-las assim:
+Walter A. Shewhart, que trabalhava na Western Electric, empresa cujo departamento de engenharia daria origem, em 1925, aos Bell Telephone Laboratories (O'CONNOR; ROBERTSON, 2006), esboçou o primeiro gráfico de controle em um memorando de 1924 e propôs uma distinção que é a base de todo o CEP: a variação devida ao acaso e a variação devida a causas atribuíveis (SHEWHART, 1931; NIST/SEMATECH, 2012). Hoje, é comum chamá-las assim:
 
 - **Causas comuns** (também chamadas de aleatórias ou naturais): muitas pequenas influências que estão sempre presentes, como pequenas vibrações, variações mínimas na dureza da barra ou oscilações de temperatura ao longo do dia. Nenhuma delas, sozinha, tem efeito grande, e juntas produzem uma variação estável e previsível dentro de uma faixa.
 - **Causas especiais** (também chamadas de atribuíveis): fatores que não fazem parte do funcionamento habitual do processo e aparecem de vez em quando, ou só sob uma condição específica (um turno, um lote, uma máquina), como uma pastilha trocada e mal ajustada, um lote de barras de outro fornecedor ou um erro no programa CNC. Elas produzem mudanças que se destacam do padrão habitual.
@@ -610,6 +610,8 @@ COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico d
 MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
 
 NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 11 dez. 2026.
+
+O'CONNOR, J. J.; ROBERTSON, E. F. **Walter Andrew Shewhart**. St Andrews: MacTutor History of Mathematics Archive, University of St Andrews, 2006. Disponível em: https://mathshistory.st-andrews.ac.uk/Biographies/Shewhart/. Acesso em: 13 dez. 2026.
 
 SHEWHART, W. A. **Economic control of quality of manufactured product**. New York: D. Van Nostrand, 1931.
 
