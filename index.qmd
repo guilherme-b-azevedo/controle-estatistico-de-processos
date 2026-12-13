@@ -11,9 +11,8 @@ As quatro unidades serão publicadas aos poucos, uma por semana. A Unidade 1 já
 
 ## Para quem é
 
-- Estudantes de engenharia (de produção, mecânica, química, de materiais e áreas afins) e de cursos técnicos da área industrial.
+- Estudantes de engenharia e de cursos técnicos da área industrial.
 - Profissionais de produção e de qualidade que querem entender, ou rever, o que está por trás dos gráficos de controle.
-- Saber calcular média e desvio-padrão ajuda, mas não é obrigatório: esses conceitos são retomados na Unidade 1.
 
 ## Objetivos de aprendizagem
 
