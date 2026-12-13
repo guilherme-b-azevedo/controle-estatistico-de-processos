@@ -3,7 +3,8 @@
 The workbook stores formulas only, so each test recalculates it and compares
 every formula cell with the numbers the unit text gets from ``cep.u1``:
 - always with the ``formulas`` package (pure Python);
-- also with LibreOffice when ``soffice`` is installed (skipped otherwise).
+- also with LibreOffice when ``soffice`` is installed (skipped otherwise, unless
+  ``REQUIRE_SOFFICE`` is set, as in CI).
 A test also checks that the committed file in ``planilhas/`` matches the builder.
 """
 
@@ -202,6 +203,8 @@ def _soffice() -> str | None:
 def test_recalculated_with_libreoffice_matches_cep_u1(arquivo_u1, tmp_path):
     soffice = _soffice()
     if soffice is None:
+        if os.environ.get("REQUIRE_SOFFICE"):
+            pytest.fail("REQUIRE_SOFFICE is set but LibreOffice (soffice) was not found")
         pytest.skip("LibreOffice (soffice) not installed")
     perfil = (tmp_path / "perfil").as_uri()
     saida = tmp_path / "recalculado"

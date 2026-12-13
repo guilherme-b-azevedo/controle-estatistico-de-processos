@@ -1,4 +1,5 @@
-# Tests the dataset generator, builds the site and the PDF with Quarto,
+# Tests the dataset generator and the spreadsheets (also in LibreOffice),
+# builds the site and the PDF with Quarto,
 # and publishes them to GitHub Pages on every push to main.
 name: Testes e publicação
 
@@ -27,6 +28,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest -q
 
+  libreoffice:
+    # Recalculates the spreadsheets in LibreOffice Calc, as a student would open them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install LibreOffice Calc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-calc
+      - run: uv sync --locked
+      - name: Recalculate the spreadsheets in LibreOffice
+        run: uv run pytest -q -rs tests/test_planilhas.py -k libreoffice
+        env:
+          REQUIRE_SOFFICE: "1"
+
   build:
     needs: test
     runs-on: ubuntu-latest
@@ -54,7 +71,7 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, libreoffice]
     runs-on: ubuntu-latest
     permissions:
       pages: write
