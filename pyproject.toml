@@ -11,10 +11,12 @@ dependencies = ["numpy>=2.0", "openpyxl>=3.1"]
 [project.scripts]
 gerar-dados = "cep.datasets:main"
 gerar-planilhas = "cep.planilhas:main"
+verificar-links = "cep.links:main"
 
 [dependency-groups]
-# formulas recalculates the spreadsheets in the tests (no LibreOffice needed).
-dev = ["pytest>=8", "formulas>=1.2"]
+# formulas recalculates the spreadsheets in the tests (no LibreOffice needed);
+# pypdf reads the PDF's links for verificar-links.
+dev = ["pytest>=8", "formulas>=1.2", "pypdf>=5"]
 # What Quarto needs to execute the Python cells at build time.
 site = [
     "ipykernel>=6",

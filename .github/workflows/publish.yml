@@ -61,6 +61,10 @@ jobs:
           QUARTO_PYTHON: ${{ github.workspace }}/.venv/bin/python
       - name: Check that the PDF was built
         run: test -s _book/controle-estatistico-de-processos.pdf
+      - name: Check links in the site and the PDF
+        # Offline: relative links, anchors, and links to the published site,
+        # which must name a file of this build.
+        run: uv run verificar-links
       - uses: actions/upload-artifact@v7
         with:
           name: curso-pdf
@@ -82,3 +86,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  links-online:
+    # After each deploy, request every absolute link of the published site and
+    # PDF (the site itself and external pages).
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-pages
+          path: pages
+      - name: Unpack the published site
+        run: mkdir _book && tar -xf pages/artifact.tar -C _book
+      - name: Give the Pages CDN a minute
+        run: sleep 60
+      - name: Check every link over HTTP
+        run: uv run verificar-links --online

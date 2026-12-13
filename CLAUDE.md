@@ -7,7 +7,7 @@ Public course "Controle Estatístico de Processos" (series "Engenharia com Dados
 - Code, comments, commit messages: English. Data identifiers (columns, file names) stay in Portuguese without accents (`diametro_mm`, `u2_subgrupos.csv`).
 
 ## Commands
-- `uv sync --group site` · `uv run pytest` · `uv run gerar-dados` · `uv run gerar-planilhas` · `uv run quarto render` (site + PDF in `_book/`).
+- `uv sync --group site` · `uv run pytest` · `uv run gerar-dados` · `uv run gerar-planilhas` · `uv run quarto render` (site + PDF in `_book/`) · `uv run verificar-links` (links in `_book/`; `--online` also requests every absolute URL).
 
 ## Rules
 - Every number in the text comes from code: use inline `{python}` expressions and `cep.fmt.br()` for pt-BR formatting; never type a computed number by hand.
@@ -21,3 +21,8 @@ Public course "Controle Estatístico de Processos" (series "Engenharia com Dados
 - Credit line (exact): "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA".
 - Never invent references, quotes or sources; mark anything unverified `[VERIFICAR]`.
 - Work on a branch and open a PR; `main` deploys the public site.
+
+## Link check (before announcing a unit)
+- CI, on every PR: the `build` job runs `verificar-links` on the fresh build. Relative links and anchors must resolve in `_book/`; the PDF may not contain relative links or links that land on page 1; every link to the published site must name a file of the build. Links to the site and to `blob/main/...` on GitHub that are new in a PR only resolve after the merge.
+- After the merge: the `links-online` job (after `deploy`) requests every absolute URL of the published site and PDF. It must be green before the unit is announced; if it fails, fix and redeploy.
+- Then, by hand: open the published PDF and click the new unit's links (simulation, spreadsheet, data, cross-references); open the unit's page and download the spreadsheet.
