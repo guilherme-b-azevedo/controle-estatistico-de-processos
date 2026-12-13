@@ -351,7 +351,7 @@ Para o turno A, a mesma conta dá `{python} br(acimaA * 1e6, 2)` eixo por milhã
 
 **Interpretação.** O eixo `{python} e115["peca"]` não é um ponto estranho ao turno B: com a posição e a dispersão desse turno, a variação natural ultrapassa o LSE, e encontrar um eixo acima dele numa amostra de `{python} N` é o que o modelo prevê. Repare que o argumento se apoia na contagem esperada, e não em saber se o eixo fica a mais ou a menos de 3 desvios-padrão da média. Esse eixo está muito perto dessa fronteira: a `{python} br(z115, 1)` desvios-padrão da média calculada com ele, e a `{python} br(z115_sem, 1)` da média calculada sem ele. Com poucos dados, um único valor extremo pesa nas próprias estimativas.
 
-## Simulação
+## Simulação {#u1-simulacao}
 
 ::: {.content-visible when-format="html"}
 Mexa nos controles e veja como a **posição** (média) e a **dispersão** (desvio-padrão) do processo mudam a quantidade de eixos fora da especificação. Para imitar o turno A, use média `{python} mm(A.media)` mm e desvio-padrão `{python} mm(A.desvio)` mm; para imitar o turno B, use média `{python} mm(B.media)` mm e desvio-padrão `{python} mm(B.desvio)` mm. Depois, experimente centralizar o turno B em `{python} mm(NOM)` mm sem mudar o desvio-padrão. O botão sorteia uma nova amostra com os mesmos parâmetros.
@@ -410,12 +410,12 @@ md`**Amostra:** ${n} eixos, média ${fmt(media_amostra, 3)} mm, desvio-padrão $
 :::
 
 ::: {.content-visible unless-format="html"}
-A simulação desta unidade está disponível na versão online do curso: <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>. Nela, você ajusta a média e o desvio-padrão de um processo simulado e acompanha, em um histograma, quantos eixos ficam fora da especificação.
+A simulação desta unidade está na versão online do curso, na seção Simulação da Unidade 1: {{< online "unidades/01-variacao.html#u1-simulacao" >}}. Nela, você ajusta a média e o desvio-padrão de um processo simulado e acompanha, em um histograma, quantos eixos ficam fora da especificação.
 :::
 
 ## Planilha
 
-Baixe a planilha desta unidade: [[u1_variacao.xlsx](../planilhas/u1_variacao.xlsx)]{.content-visible when-format="html"}[[u1_variacao.xlsx](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/planilhas/u1_variacao.xlsx)]{.content-visible unless-format="html"} (para Excel e LibreOffice Calc, sem macros). Ela traz os `{python} 2 * N` diâmetros do arquivo de dados e refaz, com fórmulas visíveis, a @tbl-turnos, os Exemplos 1 e 3, os histogramas por turno e o gráfico de sequência.
+Baixe a planilha desta unidade: [[u1_variacao.xlsx](../planilhas/u1_variacao.xlsx)]{.content-visible when-format="html"}[{{< online "planilhas/u1_variacao.xlsx" "u1_variacao.xlsx" >}}]{.content-visible unless-format="html"} (para Excel e LibreOffice Calc, sem macros). Ela traz os `{python} 2 * N` diâmetros do arquivo de dados e refaz, com fórmulas visíveis, a @tbl-turnos, os Exemplos 1 e 3, os histogramas por turno e o gráfico de sequência.
 
 Comece pela aba **Leia-me**, que descreve cada aba. Clique em uma célula calculada para ver a fórmula. Na aba **Parâmetros**, os limites de especificação ficam em células amarelas: mude o LSE, por exemplo, e acompanhe na aba **Resumo** como a fração estimada fora da especificação se altera.
 

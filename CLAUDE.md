@@ -14,6 +14,9 @@ Public course "Controle Estatístico de Processos" (series "Engenharia com Dados
 - Data are simulated with fixed seeds in `cep/datasets.py`. After changing the generator, run `uv run gerar-dados` and commit the CSVs; the tests fail if they are stale and check each teaching signal.
 - Spreadsheets in `planilhas/` are built by `cep/planilhas.py` (openpyxl; formulas only, English function names, no macros or array formulas). After changing the builder or the data, run `uv run gerar-planilhas` and commit the `.xlsx`; the tests recalculate every formula and compare it with `cep/u1.py`.
 - Interactive simulations use Observable JS inside `::: {.content-visible when-format="html"}`, with a short note for the PDF in `unless-format="html"`.
+- Links between pages: cross-references to the chapter or section id (`[texto](#sec-historia)`, `@sec-variacao`), never `[texto](pagina.qmd)`, which stays a dead relative link in the PDF.
+- Links to the published site from text that only appears in the PDF: the `online` shortcode, `{{< online "caminho#ancora" >}}` (shows the URL) or `{{< online "caminho" "texto" >}}`; it prefixes `book.site-url`. HTML text uses relative links (`../planilhas/u1_variacao.xlsx`).
+- Each unit's `## Simulação` heading has the id `uN-simulacao` (`{#u1-simulacao}`); the PDF note in that section deep-links to it: `{{< online "unidades/01-variacao.html#u1-simulacao" >}}`.
 - Unit pages follow the unit template headings already in `unidades/*.qmd`.
 - Credit line (exact): "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA".
 - Never invent references, quotes or sources; mark anything unverified `[VERIFICAR]`.
