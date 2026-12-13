@@ -1,4 +1,4 @@
-# A fábrica e os dados {.unnumbered}
+# A fábrica e os dados {#sec-historia .unnumbered}
 
 ```{python}
 from cep import datasets as D

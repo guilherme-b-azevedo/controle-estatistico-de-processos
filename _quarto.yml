@@ -49,4 +49,9 @@ format:
     toc: true
     number-depth: 2
     pdf-engine: xelatex
+    include-in-header:
+      text: |
+        % KOMA's \chapter* sets no hyperref anchor, so links and TOC entries to
+        % unnumbered chapters jumped to the first page. Give each one an anchor.
+        \AddtoDoHook{heading/branch/star/chapter}{\phantomsection}
     colorlinks: true

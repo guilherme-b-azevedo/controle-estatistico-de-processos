@@ -28,14 +28,14 @@ Ao final do curso, você será capaz de:
 
 | Unidade | Tema | A pergunta da fábrica |
 |:-:|---|---|
-| 1 | [Variação e por que ela importa](unidades/01-variacao.qmd) | Por que os eixos não saem todos iguais? |
-| 2 | [Gráficos de controle para variáveis](unidades/02-graficos-variaveis.qmd) ($\bar{X}$-R e I-MR) | O processo mudou ou é só a variação de sempre? |
-| 3 | [Gráficos de controle para atributos](unidades/03-graficos-atributos.qmd) (p e c) | Os defeitos de superfície estão sob controle? |
-| 4 | [Capacidade do processo](unidades/04-capacidade.qmd) (Cp e Cpk) | O processo atende à especificação do cliente? |
+| 1 | [Variação e por que ela importa](#sec-variacao) | Por que os eixos não saem todos iguais? |
+| 2 | [Gráficos de controle para variáveis](#sec-graficos-variaveis) ($\bar{X}$-R e I-MR) | O processo mudou ou é só a variação de sempre? |
+| 3 | [Gráficos de controle para atributos](#sec-graficos-atributos) (p e c) | Os defeitos de superfície estão sob controle? |
+| 4 | [Capacidade do processo](#sec-capacidade) (Cp e Cpk) | O processo atende à especificação do cliente? |
 
 : {tbl-colwidths="[12,48,40]"}
 
-Antes de começar, conheça [a fábrica e os dados](historia.qmd) que acompanham todas as unidades.
+Antes de começar, conheça [a fábrica e os dados](#sec-historia) que acompanham todas as unidades.
 
 ## Como cada unidade é organizada
 
