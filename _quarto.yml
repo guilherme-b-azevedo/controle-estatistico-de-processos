@@ -3,6 +3,7 @@ project:
   output-dir: _book
   resources:
     - dados/*.csv
+    - planilhas/*.xlsx
 
 lang: pt-BR
 language:
@@ -38,6 +39,7 @@ execute:
 format:
   html:
     theme: cosmo
+    css: styles.css
     toc: true
     toc-title: "Nesta página"
     number-depth: 2
@@ -47,4 +49,9 @@ format:
     toc: true
     number-depth: 2
     pdf-engine: xelatex
+    include-in-header:
+      text: |
+        % KOMA's \chapter* sets no hyperref anchor, so links and TOC entries to
+        % unnumbered chapters jumped to the first page. Give each one an anchor.
+        \AddtoDoHook{heading/branch/star/chapter}{\phantomsection}
     colorlinks: true

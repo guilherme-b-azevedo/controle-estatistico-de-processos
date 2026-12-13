@@ -36,11 +36,13 @@ Você vai precisar do [uv](https://docs.astral.sh/uv/) e do [Quarto](https://qua
 uv sync --group site       # instala as dependências
 uv run pytest              # roda os testes
 uv run gerar-dados         # gera de novo os arquivos de dados/
+uv run gerar-planilhas     # gera de novo as planilhas de planilhas/
 uv run quarto preview      # abre o site no navegador, com atualização automática
 uv run quarto render       # gera o site e o PDF em _book/
+uv run verificar-links     # confere os links do site e do PDF gerados (--online: acessa cada URL)
 ```
 
-A cada envio para a branch `main`, uma GitHub Action roda os testes, gera o site e o PDF e publica tudo no GitHub Pages.
+A cada envio para a branch `main`, uma GitHub Action roda os testes (inclusive o recálculo das planilhas no LibreOffice Calc), gera o site e o PDF, confere os links e publica tudo no GitHub Pages; depois da publicação, acessa cada link do site e do PDF publicados.
 
 ## Estrutura
 
@@ -50,7 +52,8 @@ A cada envio para a branch `main`, uma GitHub Action roda os testes, gera o site
 | `historia.qmd` | A fábrica, as pessoas e os dados |
 | `unidades/` | Uma página por unidade |
 | `dados/` | Arquivos CSV usados nas unidades |
-| `cep/` | Código Python: gerador de dados e formatação de números |
+| `planilhas/` | Planilhas das unidades (.xlsx), geradas por `cep/planilhas.py` |
+| `cep/` | Código Python: gerador de dados, planilhas, cálculos das unidades e formatação de números |
 | `tests/` | Testes do código e dos dados |
 
 ## Créditos
