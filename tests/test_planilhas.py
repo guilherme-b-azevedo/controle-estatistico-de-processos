@@ -504,3 +504,19 @@ def test_unit_3_without_the_special_causes_recalculated_with_libreoffice(tmp_pat
     arquivo = arquivo_u3_sem_causas_especiais(tmp_path)
     conferir(_recalcular_com_libreoffice(arquivo, tmp_path / "lo"),
              esperado_u3([D.U3_SPECIAL_DAY], [D.U3_SPECIAL_SAMPLE]))
+
+
+def test_unit_3_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u3):
+    wb = openpyxl.load_workbook(arquivo_u3)
+    usadas = set()
+    for ws in wb:
+        for linha in ws.iter_rows():
+            for c in linha:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    usadas |= set(re.findall(r"([A-Z]+)\(", c.value))
+    pt = {"SUM": "SOMA", "SUMIF": "SOMASE", "SQRT": "RAIZ", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "IF": "SE", "OR": "OU", "AND": "E"}
+    texto = next(c.value for linha in wb["Leia-me"].iter_rows() for c in linha
+                 if isinstance(c.value, str) and "os nomes em português:" in c.value)
+    lista = texto.split("os nomes em português:")[1].strip().rstrip(".")
+    citadas = set(re.split(r", | e ", lista))
+    assert citadas == {pt[f] for f in usadas}, (citadas, usadas)

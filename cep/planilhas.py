@@ -713,7 +713,7 @@ def _u3_leia_me(wb: Workbook, k_dias: int, m_amostras: int) -> None:
         ("", None),
         ("Dica", NEGRITO),
         (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com"
-          " os nomes em português: SOMA, SOMASE, RAIZ, MÁXIMO, MÍNIMO, SE, OU e E."), None),
+          " os nomes em português: SOMA, SOMASE, RAIZ, MÁXIMO, MÍNIMO, SE e OU."), None),
         ("", None),
         ("Curso", NEGRITO),
         (CURSO_URL, None),
