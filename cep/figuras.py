@@ -15,7 +15,7 @@ import numpy as np
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from cep import datasets as D
-from cep import u1
+from cep import u1, u2
 from cep.fmt import br, pct
 
 COR = {"A": "#257de0", "B": "#f47230"}
@@ -320,5 +320,223 @@ def especificacao_vs_processo():
     ax.xaxis.set_major_formatter(_virgula(2))
     ax.set_xlim(xx[0], xx[-1])
     ax.legend(loc="upper left")
+    fig.tight_layout()
+    return fig
+
+
+# --- Unit 2: control charts for variables ---------------------------------------------
+# Control limits are solid lines in text ink and specification limits are dashed
+# (see _limites_especificacao), so the two kinds of limit never look alike.
+
+CINZA_EIXOS = "#9a9a9a"  # single shafts (as opposed to subgroup means)
+FASE2 = "#f2f2f2"  # shading for the monitoring (Phase II) region
+
+
+def _u2_fase1():
+    sub = u2.carregar_subgrupos()
+    base = D.U2_SHIFT_FROM - 1
+    return sub, base, u2.limites_xbar_r(sub[:base])
+
+
+def _linhas_controle(ax, x_fim, linhas, decimais=4):
+    """Draw control lines up to ``x_fim`` and label them in the margin to the right.
+
+    ``linhas`` is a list of (name, value, kind); kind is "limite" (solid, ink), "centro" (thin) or
+    "zona" (dotted, for the 1 and 2 sigma lines).
+    """
+    estilo = {"limite": dict(color=TINTA, lw=1.4), "centro": dict(color=TINTA_2, lw=1),
+              "zona": dict(color=TINTA_2, lw=1, ls=(0, (1, 2)))}
+    for nome, valor, tipo in linhas:
+        ax.hlines(valor, 0, x_fim, zorder=1, **estilo[tipo])
+        ax.annotate(f"{nome} {br(valor, decimais)}", xy=(x_fim, valor), xytext=(4, 0),
+                    textcoords="offset points", ha="left", va="center", fontsize=8, color=TINTA,
+                    annotation_clip=False)
+
+
+def _circular_fora(ax, xs, ys, rotulo="fora de controle"):
+    """Circle the points beyond a limit; the legend carries the text label."""
+    ax.scatter(xs, ys, s=150, facecolor="none", edgecolor=DESTAQUE, linewidth=2, zorder=4, label=rotulo)
+
+
+def _fase2(ax, inicio, fim, rotulo=True):
+    ax.axvspan(inicio - 0.5, fim + 0.5, color=FASE2, zorder=0)
+    ax.axvline(inicio - 0.5, color=TINTA_2, lw=0.8, zorder=1)
+    if rotulo:
+        ax.text(inicio - 0.3, 0.97, "Fase II: limites já fixados", transform=ax.get_xaxis_transform(),
+                ha="left", va="top", fontsize=8.5, color=TINTA_2)
+
+
+def u2_subgrupos():
+    """Fig. u2-subgrupos: the five shafts of each subgroup and the subgroup mean."""
+    sub = u2.carregar_subgrupos()
+    fig, ax = plt.subplots(figsize=(8.6, 3.6))
+    for s in sub:
+        ax.scatter([s.numero] * len(s.valores), s.valores, s=16, color=CINZA_EIXOS, edgecolor="white",
+                   linewidth=0.6, zorder=2, label="Eixo medido" if s.numero == 1 else None)
+        ax.hlines(s.media, s.numero - 0.32, s.numero + 0.32, color=COR["A"], lw=3, zorder=3,
+                  label="Média do subgrupo" if s.numero == 1 else None)
+    ax.set_xticks(range(1, len(sub) + 1, 2))
+    ax.set_xlim(0.2, len(sub) + 0.8)
+    ax.set_xlabel("Subgrupo (um por hora, na ordem de coleta)")
+    ax.set_ylabel("Diâmetro (mm)")
+    ax.yaxis.set_major_formatter(_virgula(2))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=2, fontsize=8.5)
+    fig.tight_layout()
+    return fig
+
+
+def u2_xbar_r():
+    """Fig. u2-xbar-r: X-bar and R charts, limits from the Phase I subgroups."""
+    sub, base, f = _u2_fase1()
+    k = np.arange(1, len(sub) + 1)
+    xb = np.array([s.media for s in sub])
+    rr = np.array([s.amplitude for s in sub])
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8.6, 5.6), sharex=True, height_ratios=(3, 2))
+    for ax in (ax1, ax2):
+        _fase2(ax, base + 1, len(sub), rotulo=ax is ax1)
+    # X-bar chart
+    ax1.plot(k, xb, color=TINTA_2, lw=1, zorder=2)
+    ax1.scatter(k, xb, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3)
+    fora = u2.fora(xb, f.lic, f.lsc)
+    _circular_fora(ax1, fora, xb[np.array(fora) - 1], "além do LSC (sinal)")
+    for i in fora:
+        ax1.annotate(str(i), (i, xb[i - 1]), xytext=(-9, 5), textcoords="offset points", fontsize=8.5,
+                     color=TINTA, ha="right")
+    _linhas_controle(ax1, len(sub) + 0.5, [("LSC", f.lsc, "limite"), ("LC", f.centro, "centro"),
+                                           ("LIC", f.lic, "limite")])
+    ax1.set_ylabel("Média do subgrupo (mm)")
+    ax1.set_title("Gráfico X̄")
+    ax1.yaxis.set_major_formatter(_virgula(3))
+    ax1.legend(loc="upper left", fontsize=8.5, bbox_to_anchor=(0.0, 0.88))
+    # R chart
+    ax2.plot(k, rr, color=TINTA_2, lw=1, zorder=2)
+    ax2.scatter(k, rr, s=26, color=COR["B"], edgecolor="white", linewidth=0.8, zorder=3)
+    _linhas_controle(ax2, len(sub) + 0.5, [("LSC", f.lsc_r, "limite"), ("LC", f.rbar, "centro"),
+                                           ("LIC", f.lic_r, "limite")])
+    ax2.set_ylabel("Amplitude (mm)")
+    ax2.set_title("Gráfico R")
+    ax2.set_ylim(0, f.lsc_r * 1.15)
+    ax2.yaxis.set_major_formatter(_virgula(3))
+    ax2.set_xlabel("Subgrupo (um por hora)")
+    ax2.set_xticks(range(1, len(sub) + 1, 2))
+    ax2.set_xlim(0.4, len(sub) + 4.6)
+    for ax in (ax1, ax2):
+        ax.grid(axis="x", visible=False)
+    fig.tight_layout()
+    return fig
+
+
+def u2_imr():
+    """Fig. u2-imr: I and MR charts of the 30 lots."""
+    ind = u2.carregar_individuais()
+    x = np.array([r["diametro_mm"] for r in ind])
+    mr = np.array(u2.amplitudes_moveis(x))
+    lim = u2.limites_imr(x)
+    lotes = np.arange(1, len(x) + 1)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8.6, 5.6), sharex=True, height_ratios=(3, 2))
+    ax1.plot(lotes, x, color=TINTA_2, lw=1, zorder=2)
+    ax1.scatter(lotes, x, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3)
+    fora_i = u2.fora(x, lim.lic, lim.lsc)
+    _circular_fora(ax1, fora_i, x[np.array(fora_i) - 1], "além do LSC (sinal)")
+    for i in fora_i:
+        ax1.annotate(f"lote {i}", (i, x[i - 1]), xytext=(-10, 0), textcoords="offset points", fontsize=8.5,
+                     color=TINTA, ha="right", va="center")
+    _linhas_controle(ax1, len(x) + 0.5, [("LSC", lim.lsc, "limite"), ("LC", lim.media, "centro"),
+                                         ("LIC", lim.lic, "limite")])
+    ax1.set_ylabel("Diâmetro (mm)")
+    ax1.set_title("Gráfico I")
+    ax1.yaxis.set_major_formatter(_virgula(3))
+    ax1.legend(loc="lower left", fontsize=8.5)
+    # MR chart: the moving range number j ends at lot j + 1
+    ax2.plot(lotes[1:], mr, color=TINTA_2, lw=1, zorder=2)
+    ax2.scatter(lotes[1:], mr, s=26, color=COR["B"], edgecolor="white", linewidth=0.8, zorder=3)
+    fora_mr = [j + 1 for j in u2.fora(mr, lim.lic_mr, lim.lsc_mr)]
+    _circular_fora(ax2, fora_mr, mr[np.array(fora_mr) - 2], "além do LSC (sinal)")
+    _linhas_controle(ax2, len(x) + 0.5, [("LSC", lim.lsc_mr, "limite"), ("LC", lim.mrbar, "centro"),
+                                         ("LIC", lim.lic_mr, "limite")])
+    ax2.set_ylabel("Amplitude móvel (mm)")
+    ax2.set_title("Gráfico MR")
+    ax2.set_ylim(0, mr.max() * 1.15)
+    ax2.yaxis.set_major_formatter(_virgula(3))
+    ax2.legend(loc="upper left", fontsize=8.5)
+    ax2.set_xlabel("Lote (um por dia)")
+    ax2.set_xticks(range(1, len(x) + 1, 2))
+    ax2.set_xlim(0.4, len(x) + 4.6)
+    for ax in (ax1, ax2):
+        ax.grid(axis="x", visible=False)
+    fig.tight_layout()
+    return fig
+
+
+def u2_regras():
+    """Fig. u2-regras: X-bar chart with the 1 and 2 sigma lines and the rule that signals."""
+    sub, base, f = _u2_fase1()
+    k = np.arange(1, len(sub) + 1)
+    xb = np.array([s.media for s in sub])
+    regras = u2.regras(xb, f.centro, f.sigma_media)
+    fig, ax = plt.subplots(figsize=(8.6, 4.2))
+    _fase2(ax, base + 1, len(sub))
+    ax.plot(k, xb, color=TINTA_2, lw=1, zorder=2)
+    ax.scatter(k, xb, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3)
+    rotulos = {}
+    for regra, pontos in regras.items():
+        for i in pontos:
+            rotulos.setdefault(i, []).append(regra)
+    for i, rs in sorted(rotulos.items()):
+        ax.scatter([i], [xb[i - 1]], s=150, facecolor="none", edgecolor=DESTAQUE, linewidth=2, zorder=4)
+        ax.annotate(", ".join(map(str, rs)), (i, xb[i - 1]), xytext=(0, 11), textcoords="offset points",
+                    fontsize=9, color=TINTA, ha="center", fontweight="bold",
+                    bbox=dict(fc="white", ec="none", pad=0.4, alpha=0.9))
+    _linhas_controle(ax, len(sub) + 0.5, [("LSC (+3σ)", f.lsc, "limite"), ("+2σ", f.centro + 2 * f.sigma_media, "zona"),
+                                          ("+1σ", f.centro + f.sigma_media, "zona"), ("LC", f.centro, "centro"),
+                                          ("−1σ", f.centro - f.sigma_media, "zona"),
+                                          ("−2σ", f.centro - 2 * f.sigma_media, "zona"),
+                                          ("LIC (−3σ)", f.lic, "limite")])
+    ax.set_xlabel("Subgrupo (um por hora)")
+    ax.set_ylabel("Média do subgrupo (mm)")
+    ax.yaxis.set_major_formatter(_virgula(3))
+    ax.set_xticks(range(1, len(sub) + 1, 2))
+    ax.set_xlim(0.4, len(sub) + 4.6)
+    ax.set_ylim(f.lic - 0.002, xb.max() + 0.004)
+    ax.grid(axis="x", visible=False)
+    ax.set_title("Gráfico X̄: números = regras que dão sinal no ponto (1 a 4)")
+    fig.tight_layout()
+    return fig
+
+
+def u2_especificacao():
+    """Fig. u2-especificacao: shafts, subgroup means, control limits and specification limits."""
+    sub, base, f = _u2_fase1()
+    fig, ax = plt.subplots(figsize=(8.6, 4.4))
+    for s in sub:
+        passo = 0.09
+        xs = s.numero + passo * (np.arange(len(s.valores)) - (len(s.valores) - 1) / 2)
+        ax.scatter(xs, s.valores, s=11, color=CINZA_EIXOS, edgecolor="none", zorder=2,
+                   label="Eixo medido" if s.numero == 1 else None)
+    medias = [s.media for s in sub]
+    ax.plot([s.numero for s in sub], medias, color=COR["A"], lw=1.2, zorder=3)
+    ax.scatter([s.numero for s in sub], medias, s=30, color=COR["A"], edgecolor="white", linewidth=0.8,
+               zorder=4, label="Média do subgrupo")
+    ax.axhline(f.lsc, color=TINTA, lw=1.4, zorder=1, label="Limites de controle do gráfico X̄")
+    ax.axhline(f.lic, color=TINTA, lw=1.4, zorder=1)
+    ax.axhline(f.centro, color=TINTA_2, lw=1, zorder=1)
+    for valor, nome in ((f.lsc, "LSC"), (f.lic, "LIC")):
+        ax.annotate(f"{nome} = {br(valor, 4)} mm", xy=(0, valor), xycoords=("axes fraction", "data"),
+                    xytext=(4, 4 if nome == "LSC" else -12), textcoords="offset points", ha="left",
+                    fontsize=8.5, color=TINTA)
+    _limites_especificacao(ax, orient="h")
+    for linha in ax.get_lines():
+        if linha.get_linestyle() != "-":
+            linha.set_label("Limites de especificação")
+            break
+    ax.set_xlabel("Subgrupo (um por hora)")
+    ax.set_ylabel("Diâmetro (mm)")
+    ax.set_xticks(range(1, len(sub) + 1, 2))
+    ax.set_xlim(0.2, len(sub) + 0.8)
+    ax.set_ylim(D.LSL_MM - 0.012, D.USL_MM + 0.020)
+    ax.yaxis.set_major_formatter(_virgula(2))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=4, fontsize=8.5, handlelength=1.6)
     fig.tight_layout()
     return fig
