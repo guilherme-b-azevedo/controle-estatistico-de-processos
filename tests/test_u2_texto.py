@@ -158,7 +158,11 @@ def test_the_unit_mentions_the_workload_and_questions():
 def test_no_unverified_book_citations():
     # The course owner does not have Montgomery: no section or page of it may be cited.
     assert "[VERIFICAR]" not in TEXTO
-    assert not re.search(r"MONTGOMERY, 2013,", TEXTO[:TEXTO.index("## Referências")].replace("MONTGOMERY, 2013)", ""))
+    raiz = QMD.parent.parent
+    fontes = {"unidade": TEXTO[:TEXTO.index("## Referências")], "planilhas": (raiz / "cep" / "planilhas.py").read_text(encoding="utf-8"), "u2": (raiz / "cep" / "u2.py").read_text(encoding="utf-8")}
+    for nome, texto in fontes.items():
+        assert not re.search(r"montgomery[^\n]{0,40}(ap[êe]ndice|appendix|seção|section|p\.)", texto, re.I), nome
+        assert not re.search(r"montgomery, 2013[,;)]", texto, re.I), nome
 
 
 # --- the simulation: JavaScript logic checked in Node --------------------------------------

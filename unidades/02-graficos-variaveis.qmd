@@ -120,7 +120,7 @@ Ao final desta unidade, você será capaz de:
 
 ### Do gráfico de sequência ao gráfico de controle
 
-Na Unidade 1, Marina mostrou que o turno B produzia eixos maiores e mais variáveis que o turno A. Para isso, usou um gráfico de sequência com os limites de especificação. Ela mesma, porém, deixou um aviso: aquelas linhas tracejadas eram a voz do cliente e não diziam se o processo estava estável.
+Na Unidade 1, Marina mostrou que o turno B produzia eixos maiores e mais variáveis que o turno A. Para isso, usou um gráfico de sequência com os limites de especificação. Ela mesma, porém, deixou um aviso: aquelas linhas tracejadas eram a voz do cliente e não diziam se o processo estava estável. Depois da Unidade 1, a causa especial do turno B foi encontrada e corrigida; agora Marina quer perceber a próxima mudança enquanto a produção acontece, e não depois da reclamação do cliente.
 
 Rafael ficou com a pergunta na cabeça: "Então como eu sei, durante a produção, que alguma coisa mudou? Não dá para esperar a montadora reclamar de novo." A resposta é o **gráfico de controle**, criado por Walter Shewhart. Ele parece um gráfico de sequência, mas traz três linhas calculadas a partir dos próprios dados do processo:
 
@@ -129,7 +129,7 @@ Rafael ficou com a pergunta na cabeça: "Então como eu sei, durante a produçã
 
 O gráfico de controle responde a uma pergunta: **o processo está estável, isto é, sujeito apenas a causas comuns?** Ele *não* responde se o processo atende à especificação. Essas são perguntas diferentes, e a última seção desta unidade volta a elas.
 
-A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quase todos os pontos ficam entre os limites. Se a estatística seguir aproximadamente a distribuição normal, a chance de um ponto cair além de ±3 desvios-padrão sem que nada tenha mudado é de cerca de `{python} pct(1 - k3, 2)`: em média, um alarme falso a cada cerca de `{python} cerca(arl_regra1)` pontos. Um ponto fora dos limites é, portanto, um evento raro demais para ser atribuído ao acaso, e a explicação mais provável é uma causa especial. A escolha de três desvios-padrão, proposta por Shewhart, é um compromisso prático entre alarmes falsos e mudanças não detectadas (SHEWHART, 1931; MONTGOMERY, 2013).
+A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quase todos os pontos ficam entre os limites. Se a estatística seguir aproximadamente a distribuição normal, a chance de um ponto cair além de ±3 desvios-padrão sem que nada tenha mudado é de cerca de `{python} pct(1 - k3, 2)`: em média, um alarme falso a cada cerca de `{python} cerca(arl_regra1)` pontos. Um ponto fora dos limites é, portanto, um evento raro demais para ser atribuído ao acaso, e a explicação mais provável é uma causa especial. A escolha de três desvios-padrão, proposta por Shewhart, é um compromisso prático entre alarmes falsos e mudanças não detectadas (SHEWHART, 1931; NIST/SEMATECH, 2012, seções 6.3.1 e 6.3.2).
 
 ### Subgrupos racionais
 
@@ -137,7 +137,7 @@ Depois da reclamação, Marina combinou uma rotina com a linha: **a cada hora, o
 
 Por que cinco eixos *consecutivos*, e não cinco eixos espalhados ao longo da hora? Porque o gráfico separa a variação em dois componentes (@fig-u2-subgrupos):
 
-- a **variação dentro do subgrupo**: as diferenças entre eixos feitos com poucos segundos de intervalo, na mesma máquina, com a mesma pastilha e o mesmo operador. Ela representa só as causas comuns de curto prazo;
+- a **variação dentro do subgrupo**: as diferenças entre eixos feitos um logo após o outro, na mesma máquina, com a mesma pastilha e o mesmo operador. Ela representa só as causas comuns de curto prazo;
 - a **variação entre subgrupos**: as diferenças de um subgrupo para outro, ao longo das horas. É nela que aparecem as causas especiais, como uma troca de pastilha mal ajustada ou o aquecimento do torno.
 
 ```{python}
@@ -147,11 +147,11 @@ Por que cinco eixos *consecutivos*, e não cinco eixos espalhados ao longo da ho
 F.u2_subgrupos(); plt.show()
 ```
 
-Um **subgrupo racional** é formado de modo que as causas especiais, se existirem, apareçam *entre* os subgrupos, e não *dentro* deles, conceito introduzido por Shewhart (1931). Os limites de controle são calculados a partir da variação dentro dos subgrupos. Se o subgrupo misturar eixos de horas diferentes, ou de tornos diferentes, essa variação fica artificialmente grande, os limites se alargam e o gráfico perde a capacidade de detectar mudanças.
+Um **subgrupo racional** é formado de modo que as causas especiais, se existirem, apareçam *entre* os subgrupos, e não *dentro* deles. O conceito é de Shewhart (1931). Os limites de controle são calculados a partir da variação dentro dos subgrupos. Se o subgrupo misturar eixos de horas diferentes, ou de tornos diferentes, essa variação fica artificialmente grande, os limites se alargam e o gráfico perde a capacidade de detectar mudanças.
 
 ::: {.callout-tip}
 ## Quantos eixos por subgrupo, e com que frequência?
-Subgrupos de quatro ou cinco itens são os mais comuns: o suficiente para detectar mudanças moderadas na média e pequeno o bastante para que a amplitude seja uma boa medida da dispersão (NIST/SEMATECH, 2012, seção 6.3.2.1). A frequência depende de quanto tempo o processo pode ficar mudado sem que ninguém perceba. Na Usinagem Horizonte, um subgrupo por hora equivale a medir alguns eixos entre as centenas produzidos no período, o que cabe na rotina do operador.
+Subgrupos de quatro ou cinco itens são os mais comuns: pequeno o bastante para que a amplitude seja uma boa medida da dispersão e grande o bastante para que a média do subgrupo acuse mudanças moderadas, como mostra a simulação desta unidade (NIST/SEMATECH, 2012, seção 6.3.2.1). A frequência depende de quanto tempo o processo pode ficar mudado sem que ninguém perceba. Na Usinagem Horizonte, um subgrupo por hora equivale a medir alguns eixos entre os produzidos no período, o que cabe na rotina do operador.
 :::
 
 ### O gráfico X̄-R passo a passo
@@ -217,7 +217,7 @@ Leia sempre os dois gráficos, e comece pelo R: se a dispersão não estiver est
 
 ### Fase I e Fase II
 
-O uso de um gráfico de controle tem duas fases. Na **Fase I**, analisa-se um conjunto de dados já coletados para verificar se o processo estava estável e, se estava, calcular os limites. Na **Fase II**, esses limites ficam fixos e cada novo subgrupo é comparado com eles, para detectar mudanças o quanto antes. Os limites só fazem sentido se o período da Fase I for livre de causas especiais. Uma regra prática clássica, de Shewhart, pede pelo menos 25 subgrupos sob controle (NIST/SEMATECH, 2012, seção 6.3.2), e limites calculados com poucos dados podem se comportar de modo bem diferente do esperado; Marina começou com `{python} BASE` para não atrasar o monitoramento e combinou com Rafael de revisar os limites quando tivesse mais dados de um período estável.
+O uso de um gráfico de controle tem duas fases. Na **Fase I**, analisa-se um conjunto de dados já coletados para verificar se o processo estava estável e, se estava, calcular os limites. Na **Fase II**, esses limites ficam fixos e cada novo subgrupo é comparado com eles, para detectar mudanças o quanto antes. Os limites só fazem sentido se o período da Fase I for livre de causas especiais. Uma regra prática clássica, de Shewhart, pede pelo menos 25 subgrupos sob controle (NIST/SEMATECH, 2012, seção 6.3.2), e limites calculados com poucos dados podem se comportar de modo bem diferente do esperado; Marina começou com `{python} BASE` para não atrasar o monitoramento e combinou com Rafael que revisariam os limites quando tivessem mais dados de um período estável.
 
 O que teria acontecido se ela calculasse os limites com todos os `{python} K` subgrupos, incluindo os que vieram depois da mudança? A @tbl-u2-fases compara as duas escolhas.
 
@@ -264,7 +264,7 @@ Por isso, o gráfico MR acrescenta pouco ao gráfico I e deve ser lido com cuida
 
 ::: {.callout-note}
 ## Dois cuidados com o gráfico I
-**Normalidade.** A média de cinco eixos tende a seguir a distribuição normal mesmo quando os eixos individuais não seguem; o valor individual, não. Se a distribuição do diâmetro for assimétrica, o gráfico I dará mais alarmes falsos de um lado do que o esperado. Olhe o histograma antes de confiar nos limites; o NIST/SEMATECH (2012, seção 6.3.1) mostra, para uma distribuição assimétrica, como o limite de 3 desvios-padrão deixa de valer. **Autocorrelação.** Se cada medição depender da anterior, como acontece quando a temperatura do torno ou o desgaste da ferramenta mudam devagar, as amplitudes móveis ficam pequenas, $\hat{\sigma}$ é subestimado e os limites ficam estreitos demais, com alarmes falsos em série.
+**Normalidade.** A média de cinco eixos tende a seguir a distribuição normal mesmo quando os eixos individuais não seguem; o valor individual, não. Se a distribuição do diâmetro for assimétrica, o gráfico I dará mais alarmes falsos de um lado do que o esperado. Olhe o histograma antes de confiar nos limites; o NIST/SEMATECH (2012, seção 6.3.1) mostra que, numa distribuição assimétrica, o limite de 3 desvios-padrão passa a dar mais alarmes falsos de um lado e menos do outro. **Autocorrelação.** Se cada medição tender a ficar perto da anterior (o processo "tem memória" de um lote para o seguinte), as amplitudes móveis ficam pequenas, $\hat{\sigma}$ é subestimado e os limites ficam estreitos demais; os sinais passam a vir em série e refletem a dependência entre as medições, não necessariamente uma causa a eliminar.
 :::
 
 ### Lendo os gráficos: quando o processo dá sinal
@@ -637,8 +637,7 @@ O código abaixo usa apenas a biblioteca padrão do Python (módulos `csv` e `st
 import csv
 import statistics
 
-# Constantes das tabelas (Montgomery, 2013, apêndice VI;
-# NIST/SEMATECH, seções 6.3.2.1 e 6.3.2.2)
+# Constantes das tabelas (NIST/SEMATECH, seções 6.3.2.1 e 6.3.2.2)
 A2, D3, D4, D2 = 0.577, 0.0, 2.114, 2.326   # subgrupos de 5 eixos
 D2_MR, E2, D4_MR = 1.128, 2.66, 3.267       # amplitude móvel de 2
 FASE1 = 18  # subgrupos anteriores à mudança de média
