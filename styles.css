@@ -16,3 +16,19 @@
 figure.quarto-float-tbl > div {
   overflow-x: auto;
 }
+
+/* Figure images carry the pixel width of the file in their `width` attribute (816, ...). On a phone
+   they were wider than the page and got cut off; let them shrink to the column, keeping the aspect
+   ratio. HTML only: the PDF does not use this file. */
+figure img.figure-img,
+.quarto-figure img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* A long display equation scrolls inside its own box on narrow screens instead of widening the page. */
+mjx-container[display="true"] {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
