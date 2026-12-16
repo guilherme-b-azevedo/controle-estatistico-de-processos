@@ -187,7 +187,7 @@ def _prelude() -> str:
 
 
 def test_simulation_pure_cells_exist():
-    assert [n for n, _ in _celulas_puras()] == ["regrasWE", "Phi", "probAcimaAmplitude", "probFora"]
+    assert [n for n, _ in _celulas_puras()] == ["regrasWE", "Phi", "cercaValor", "probAcimaAmplitude", "probFora"]
 
 
 def test_simulation_run_rules_match_cep_u2(dados):
@@ -214,3 +214,58 @@ def test_simulation_expected_behaviour_matches_cep_u2(dados):
     for (d, s), got in zip(casos, js):
         assert got["xbar"] == pytest.approx(u2.prob_xbar_fora(f, d, s), abs=2e-6), (d, s)
         assert got["r"] == pytest.approx(u2.prob_r_fora(f, s), abs=5e-6), (d, s)
+
+
+def test_simulation_about_values_match_cep_fmt():
+    valores = [370.4, 371.65, 216.7, 364.99, 365.0, 105.0, 99.9, 4.5, 7.49, 1000.0]
+    js = _node(_prelude() + f"\nconsole.log(JSON.stringify({json.dumps(valores)}.map(cercaValor)));")
+    for v, got in zip(valores, js):
+        assert got == fmt.cerca_valor(v), v
+
+
+# --- review fixes: the false-alarm figure and the NIST citations ---------------------------
+
+
+def test_false_alarm_figure_is_about_370_everywhere(dados):
+    assert fmt.cerca(1 / (1 - u1_dentro_de_3_sigmas())) == "370"
+    sub = u2.carregar_subgrupos()
+    assert fmt.cerca(u2.subgrupos_ate_sinal(u2.prob_xbar_fora(u2.limites_xbar_r(sub[:BASE])))) == "370", \
+        "with the rounded A2 the exact value is 371.65, shown as 'cerca de 370' like the 370.4 of the text"
+    assert "`{python} br(arl_regra1, 0)`" not in TEXTO and "arl_x_calmo, 0" not in TEXTO
+    assert TEXTO.count("cerca de `{python} cerca(arl_regra1)`") == 2
+    assert u2.ALARME_REGRA1_NIST == 371 and "u2.ALARME_REGRA1_NIST" in TEXTO
+
+
+def u1_dentro_de_3_sigmas():
+    from cep import u1
+
+    return u1.dentro_de_k_sigmas(3)
+
+
+def test_constants_table_caption_cites_nist_only_for_a2_and_d3():
+    cap = TEXTO[TEXTO.index("Constantes para gráficos X̄-R"):TEXTO.index("{{#tbl-u2-constantes}}")]
+    assert "NIST/SEMATECH (2012, seção 6.3.2.1) confere $A_2$ e $D_3$" in cap and "br(u2.D4_NIST, 3)" in cap
+    assert "MONTGOMERY, 2013, apêndice VI [VERIFICAR]" in cap
+    assert u2.D4_NIST == 2.115 and u2.D4 == 2.114
+
+
+def test_rule_3_text_matches_the_data(dados):
+    _, _, _, _, regras = dados
+    assert regras[3] == [22, 23, 24, 25]
+    assert "a regra 3 dá sinal a partir do subgrupo `{python} regras1[3][0]` (nos subgrupos `{python} regras1[3][0]` a `{python} regras1[3][-1]`)" in TEXTO
+    assert "ficaram a mais de 1 desvio-padrão abaixo da linha central" in TEXTO
+
+
+def test_review_wording():
+    assert "sob controle" in TEXTO and "como o turno B da Unidade 1" not in TEXTO
+    assert "Para responder, consulte o diário de bordo" in TEXTO and "Ajude a resposta" not in TEXTO
+    assert "um lote por dia útil" in TEXTO and "5 eixos" not in TEXTO.replace("# subgrupos de 5 eixos", "")
+    assert "seção 5.3.6 [VERIFICAR]" in TEXTO
+    assert r"\hat{\sigma}/\sqrt{n} \approx A_2\bar{R}/3" in TEXTO
+    assert "tests/test_u2_simulacao.py" not in TEXTO and "tests/test_u2_texto.py" in TEXTO
+
+
+def test_simulation_wording_edge_cases():
+    assert '.replace("-", "\\u2212")' in TEXTO
+    assert "em praticamente todo subgrupo" in TEXTO and "continua em" in TEXTO
+    assert "Sem mudança no processo" in TEXTO and "inicio <= sim_subgrupos - 8" in TEXTO

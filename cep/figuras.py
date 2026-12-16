@@ -353,6 +353,12 @@ def _linhas_controle(ax, x_fim, linhas, decimais=4):
                     annotation_clip=False)
 
 
+def _base_zero(ax, topo):
+    """Y axis from zero to ``topo`` with a little room below, so a label at zero clears the x axis."""
+    ax.set_ylim(-0.07 * topo, topo)
+    ax.set_yticks([t for t in ax.get_yticks() if 0 <= t <= topo])
+
+
 def _circular_fora(ax, xs, ys, rotulo="fora de controle"):
     """Circle the points beyond a limit; the legend carries the text label."""
     ax.scatter(xs, ys, s=150, facecolor="none", edgecolor=DESTAQUE, linewidth=2, zorder=4, label=rotulo)
@@ -416,7 +422,7 @@ def u2_xbar_r():
                                            ("LIC", f.lic_r, "limite")])
     ax2.set_ylabel("Amplitude (mm)")
     ax2.set_title("Gráfico R")
-    ax2.set_ylim(0, f.lsc_r * 1.15)
+    _base_zero(ax2, f.lsc_r * 1.15)
     ax2.yaxis.set_major_formatter(_virgula(3))
     ax2.set_xlabel("Subgrupo (um por hora)")
     ax2.set_xticks(range(1, len(sub) + 1, 2))
@@ -447,7 +453,7 @@ def u2_imr():
     ax1.set_ylabel("Diâmetro (mm)")
     ax1.set_title("Gráfico I")
     ax1.yaxis.set_major_formatter(_virgula(3))
-    ax1.legend(loc="lower left", fontsize=8.5)
+    ax1.legend(loc="upper left", fontsize=8.5)
     # MR chart: the moving range number j ends at lot j + 1
     ax2.plot(lotes[1:], mr, color=TINTA_2, lw=1, zorder=2)
     ax2.scatter(lotes[1:], mr, s=26, color=COR["B"], edgecolor="white", linewidth=0.8, zorder=3)
@@ -457,10 +463,10 @@ def u2_imr():
                                          ("LIC", lim.lic_mr, "limite")])
     ax2.set_ylabel("Amplitude móvel (mm)")
     ax2.set_title("Gráfico MR")
-    ax2.set_ylim(0, mr.max() * 1.15)
+    _base_zero(ax2, mr.max() * 1.15)
     ax2.yaxis.set_major_formatter(_virgula(3))
     ax2.legend(loc="upper left", fontsize=8.5)
-    ax2.set_xlabel("Lote (um por dia)")
+    ax2.set_xlabel("Lote (um por dia útil)")
     ax2.set_xticks(range(1, len(x) + 1, 2))
     ax2.set_xlim(0.4, len(x) + 4.6)
     for ax in (ax1, ax2):

@@ -360,7 +360,7 @@ U2_PARAMETROS = [
      f"Entrada: de 2 a {D.U2_SUBGROUPS}. Os {D.U2_SHIFT_FROM - 1} primeiros são anteriores à mudança de média (Fase I).", True),
     ("A₂ (n = 5)", "K_A2", u2.A2, "0.000", "Montgomery (2013), apêndice VI; NIST/SEMATECH, seção 6.3.2.1", False),
     ("D₃ (n = 5)", "K_D3", u2.D3, "0.000", "Montgomery (2013), apêndice VI; NIST/SEMATECH, seção 6.3.2.1", False),
-    ("D₄ (n = 5)", "K_D4", u2.D4, "0.000", "Montgomery (2013), apêndice VI (o NIST imprime 2,115)", False),
+    ("D₄ (n = 5)", "K_D4", u2.D4, "0.000", f"Montgomery (2013), apêndice VI (o NIST imprime {br(u2.D4_NIST, 3)})", False),
     ("d₂ (n = 5)", "K_D2", u2.D2, "0.000", "Montgomery (2013), apêndice VI", False),
     ("d₂ (amplitude móvel de 2)", "K_D2MR", u2.D2_MR, "0.000", "NIST/SEMATECH, seção 6.3.2.2", False),
     ("D₃ (amplitude móvel de 2)", "K_D3MR", u2.D3_MR, "0.000", "NIST/SEMATECH, seção 6.3.2.1", False),

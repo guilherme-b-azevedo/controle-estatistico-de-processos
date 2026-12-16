@@ -46,6 +46,11 @@ N_SUBGRUPO = 5
 D2_MR, D4_MR, D3_MR = 1.128, 3.267, 0.0
 # 3 / d2 for n = 2, rounded to two decimals as in the usual tables (3 / 1.128 = 2.6596).
 E2 = 2.66
+# NIST/SEMATECH 6.3.2.1 prints D4 = 2.115 for n = 5 (see above); kept to quote it in the text.
+D4_NIST = 2.115
+# NIST/SEMATECH 6.3.2: with rule 1 alone a false alarm comes "every 371 points on the average"
+# (1 / 0.0027 = 370.4); the unit says "cerca de 370" and quotes this value as NIST's.
+ALARME_REGRA1_NIST = 371
 # NIST/SEMATECH 6.3.2: with the four Western Electric rules, a false alarm every 91.75 points
 # on average (Champ and Woodall, 1987). Cited, not computed here.
 ALARME_WECO = 91.75
@@ -105,7 +110,7 @@ class LimitesXR:
     lsc_r: float
     lic_r: float
     sigma: float  # Rbar / d2: standard deviation of single shafts
-    sigma_media: float  # sigma / sqrt(n) = A2 Rbar / 3: standard deviation of a subgroup mean
+    sigma_media: float  # A2 Rbar / 3, about sigma / sqrt(n) (A2 is rounded): standard deviation of a subgroup mean
 
 
 def limites_xbar_r(subgrupos: list[Subgrupo]) -> LimitesXR:

@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 from cep import datasets as D
 from cep import figuras as F
 from cep import u1, u2
-from cep.fmt import br, pct
+from cep.fmt import br, cerca, pct
 
 LIE, LSE, NOM = D.LSL_MM, D.USL_MM, D.NOMINAL_MM
 n = D.U2_SUBGROUP_SIZE
@@ -42,7 +42,7 @@ assert all(LIE <= v <= LSE for s in sub for v in s.valores), "the text says no s
 lse_em_sigmas = (LSE - fase1.centro) / fase1.sigma_media
 nat_inf, nat_sup = fase1.centro - 3 * fase1.sigma, fase1.centro + 3 * fase1.sigma
 k3 = u1.dentro_de_k_sigmas(3)
-arl_regra1 = 1 / (1 - k3)  # average number of points between false alarms, rule 1 only
+arl_regra1 = 1 / (1 - k3)  # average number of points between false alarms, rule 1 only (370,4)
 
 # --- I-MR: one shaft per lot, 30 lots ----------------------------------------
 ind = u2.carregar_individuais()
@@ -129,7 +129,7 @@ Rafael ficou com a pergunta na cabeça: "Então como eu sei, durante a produçã
 
 O gráfico de controle responde a uma pergunta: **o processo está estável, isto é, sujeito apenas a causas comuns?** Ele *não* responde se o processo atende à especificação. Essas são perguntas diferentes, e a última seção desta unidade volta a elas.
 
-A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quase todos os pontos ficam entre os limites. Se a estatística seguir aproximadamente a distribuição normal, a chance de um ponto cair além de ±3 desvios-padrão sem que nada tenha mudado é de cerca de `{python} pct(1 - k3, 2)`: em média, um alarme falso a cada `{python} br(arl_regra1, 0)` pontos. Um ponto fora dos limites é, portanto, um evento raro demais para ser atribuído ao acaso, e a explicação mais provável é uma causa especial. A escolha de três desvios-padrão, proposta por Shewhart, é um compromisso prático entre alarmes falsos e mudanças não detectadas (SHEWHART, 1931; MONTGOMERY, 2013).
+A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quase todos os pontos ficam entre os limites. Se a estatística seguir aproximadamente a distribuição normal, a chance de um ponto cair além de ±3 desvios-padrão sem que nada tenha mudado é de cerca de `{python} pct(1 - k3, 2)`: em média, um alarme falso a cada cerca de `{python} cerca(arl_regra1)` pontos. Um ponto fora dos limites é, portanto, um evento raro demais para ser atribuído ao acaso, e a explicação mais provável é uma causa especial. A escolha de três desvios-padrão, proposta por Shewhart, é um compromisso prático entre alarmes falsos e mudanças não detectadas (SHEWHART, 1931; MONTGOMERY, 2013).
 
 ### Subgrupos racionais
 
@@ -178,7 +178,7 @@ $$\begin{aligned}\text{LSC}_{\bar{x}} &= \bar{\bar{x}} + A_2\bar{R} \\ \text{LC}
 
 $$\begin{aligned}\text{LSC}_R &= D_4\bar{R} \\ \text{LC}_R &= \bar{R} \\ \text{LIC}_R &= D_3\bar{R}\end{aligned}$$
 
-As constantes para subgrupos de `{python} n` itens estão na @tbl-u2-constantes.
+As constantes para subgrupos de cinco itens estão na @tbl-u2-constantes.
 
 ```{python}
 #| output: asis
@@ -189,7 +189,7 @@ print(f"| $D_3$ | {br(u2.D3, 0)} | limite inferior do gráfico R |")
 print(f"| $D_4$ | {br(u2.D4, 3)} | limite superior do gráfico R |")
 print(f"| $d_2$ | {br(u2.D2, 3)} | estimativa de $\\sigma$ a partir de $\\bar{{R}}$ |")
 print()
-print(": Constantes para gráficos X̄-R com subgrupos de cinco itens (MONTGOMERY, 2013, apêndice VI [VERIFICAR]; NIST/SEMATECH, 2012, seção 6.3.2.1). {#tbl-u2-constantes}")
+print(f": Constantes para gráficos X̄-R com subgrupos de cinco itens (MONTGOMERY, 2013, apêndice VI [VERIFICAR]). O NIST/SEMATECH (2012, seção 6.3.2.1) confere $A_2$ e $D_3$ e imprime $D_4$ = {br(u2.D4_NIST, 3)}. {{#tbl-u2-constantes}}")
 ```
 
 Com $n \le 6$, $D_3$ = 0: o limite inferior do gráfico R fica em zero, porque uma amplitude não pode ser negativa.
@@ -235,7 +235,7 @@ Com os `{python} K` subgrupos, a linha central sobe, porque passa a incluir os s
 
 ### Medições individuais: o gráfico I-MR
 
-Nem sempre é possível formar subgrupos. A Usinagem Horizonte também fabrica uma **versão especial do eixo**, em lotes pequenos, um lote por dia. Cada lote leva horas de *setup*, e as condições mudam de um lote para outro: medir cinco eixos do mesmo lote mostraria só a variação dentro do lote, e não a variação que interessa, de lote para lote. Por isso, Marina mede **um eixo por lote**. Os dados cobrem `{python} len(ind)` lotes, de `{python} data(ind[0])` a `{python} data(ind[-1])`.
+Nem sempre é possível formar subgrupos. A Usinagem Horizonte também fabrica uma **versão especial do eixo**, em lotes pequenos, um lote por dia útil. Cada lote leva horas de *setup*, e as condições mudam de um lote para outro: medir cinco eixos do mesmo lote mostraria só a variação dentro do lote, e não a variação que interessa, de lote para lote. Por isso, Marina mede **um eixo por lote**. Os dados cobrem `{python} len(ind)` lotes, de `{python} data(ind[0])` a `{python} data(ind[-1])`.
 
 Com subgrupos de um item, não há amplitude dentro do subgrupo. A saída é usar a **amplitude móvel** de duas medições consecutivas:
 
@@ -271,13 +271,13 @@ Por isso, o gráfico MR acrescenta pouco ao gráfico I e deve ser lido com cuida
 
 O sinal mais forte é o que já usamos: **um ponto além de um dos limites de controle**. É a regra 1, e a única que se aplica a todos os gráficos desta unidade. Ela tem uma limitação. Depois do subgrupo `{python} s19.numero`, a média do processo ficou cerca de `{python} mm(desloc, 3)` mm acima da linha central, e mesmo assim os subgrupos `{python} s19.numero + 1` a `{python} s19.numero + 3` ficaram dentro dos limites. Uma mudança moderada na média pode levar vários subgrupos para produzir um ponto fora.
 
-Para detectar mudanças assim mais cedo, usam-se **regras de sequência**, que procuram padrões improváveis sob causas comuns. As mais conhecidas são as da Western Electric (NIST/SEMATECH, 2012, seção 6.3.2; MONTGOMERY, 2013, seção 5.3.6). Além da regra 1, há um sinal quando:
+Para detectar mudanças assim mais cedo, usam-se **regras de sequência**, que procuram padrões improváveis sob causas comuns. As mais conhecidas são as da Western Electric (NIST/SEMATECH, 2012, seção 6.3.2; MONTGOMERY, 2013, seção 5.3.6 [VERIFICAR]). Além da regra 1, há um sinal quando:
 
 2. **dois de três** pontos consecutivos ficam além de 2 desvios-padrão da linha central, do mesmo lado;
 3. **quatro de cinco** pontos consecutivos ficam além de 1 desvio-padrão da linha central, do mesmo lado;
 4. **oito** pontos consecutivos ficam do mesmo lado da linha central.
 
-Aqui, "desvio-padrão" é o da estatística marcada no gráfico. No gráfico X̄, é $\hat{\sigma}/\sqrt{n} = A_2\bar{R}/3$ = `{python} mm(fase1.sigma_media, 4)` mm; as linhas de 1 e 2 desvios-padrão dividem em três faixas iguais o espaço entre a linha central e cada limite. Neste curso, o sinal é marcado no ponto que completa o padrão, e esse ponto precisa estar, ele próprio, além da linha correspondente. As regras 2 a 4 são aplicadas só aos gráficos X̄ e I.
+Aqui, "desvio-padrão" é o da estatística marcada no gráfico. No gráfico X̄, é $\hat{\sigma}/\sqrt{n} \approx A_2\bar{R}/3$ = `{python} mm(fase1.sigma_media, 4)` mm; as linhas de 1 e 2 desvios-padrão dividem em três faixas iguais o espaço entre a linha central e cada limite. Neste curso, o sinal é marcado no ponto que completa o padrão, e esse ponto precisa estar, ele próprio, além da linha correspondente. As regras 2 a 4 são aplicadas só aos gráficos X̄ e I.
 
 ```{python}
 #| label: fig-u2-regras
@@ -289,20 +289,20 @@ F.u2_regras(); plt.show()
 Nos dados da Usinagem Horizonte, com os limites da Fase I (@fig-u2-regras):
 
 - a regra 1 dá sinal nos subgrupos `{python} nums(regras1[1])`;
-- a regra 3 dá sinal no subgrupo `{python} regras1[3][0]`: dos cinco subgrupos de `{python} regras1[3][0] - 4` a `{python} regras1[3][0]`, quatro têm média a mais de 1 desvio-padrão acima da linha central. Mesmo que Marina não tivesse visto o subgrupo `{python} s19.numero`, essa regra mostraria, ainda dentro dos limites, que a média não voltou ao lugar;
+- a regra 3 dá sinal a partir do subgrupo `{python} regras1[3][0]` (nos subgrupos `{python} regras1[3][0]` a `{python} regras1[3][-1]`): no `{python} regras1[3][0]`, dos cinco subgrupos de `{python} regras1[3][0] - 4` a `{python} regras1[3][0]`, quatro têm média a mais de 1 desvio-padrão acima da linha central. Mesmo que Marina não tivesse visto o subgrupo `{python} s19.numero`, essa regra mostraria, ainda dentro dos limites, que a média não voltou ao lugar;
 - a regra 2 dá sinal nos subgrupos `{python} nums(regras1[2])`, junto com a regra 1;
 - a regra 4 não dá sinal: há só `{python} K - BASE` subgrupos depois da mudança, um a menos do que ela exige.
 
-No gráfico I, a regra 1 aponta o lote `{python} L17["lote"]`, e a regra 3 dá sinal no lote `{python} regrasI[3][0]`: quatro dos lotes de `{python} regrasI[3][0] - 4` a `{python} regrasI[3][0]` ficaram abaixo de 1 desvio-padrão da linha central.
+No gráfico I, a regra 1 aponta o lote `{python} L17["lote"]`, e a regra 3 dá sinal no lote `{python} regrasI[3][0]`: quatro dos lotes de `{python} regrasI[3][0] - 4` a `{python} regrasI[3][0]` ficaram a mais de 1 desvio-padrão abaixo da linha central.
 
 ::: {.callout-warning}
 ## Mais regras, mais alarmes falsos
-Cada regra acrescentada aumenta a chance de detectar uma mudança, mas também a de acusar uma mudança que não houve. Com um processo estável e normal, a regra 1 sozinha dá, em média, um alarme falso a cada `{python} br(arl_regra1, 0)` pontos; com as quatro regras, o intervalo cai para cerca de `{python} br(u2.ALARME_WECO, 0)` pontos (NIST/SEMATECH, 2012, seção 6.3.2). É por isso que há quem use as regras 2 a 4 como alerta para observar o processo de perto, e não como ordem para parar a linha. Escolha as regras antes de olhar os dados, e não depois.
+Cada regra acrescentada aumenta a chance de detectar uma mudança, mas também a de acusar uma mudança que não houve. Com um processo estável e normal, a regra 1 sozinha dá, em média, um alarme falso a cada cerca de `{python} cerca(arl_regra1)` pontos (o NIST/SEMATECH, que arredonda para cima, informa `{python} br(u2.ALARME_REGRA1_NIST, 0)`); com as quatro regras, o intervalo cai para cerca de `{python} br(u2.ALARME_WECO, 0)` pontos (NIST/SEMATECH, 2012, seção 6.3.2). É por isso que há quem use as regras 2 a 4 como alerta para observar o processo de perto, e não como ordem para parar a linha. Escolha as regras antes de olhar os dados, e não depois.
 :::
 
 ### O que fazer quando o gráfico dá sinal
 
-Um sinal no gráfico é um pedido de investigação, e não uma ordem para ajustar a máquina. A primeira pergunta é sempre: **o que mudou?** Ajude a resposta com o diário de bordo da máquina, o registro de trocas de ferramenta, os lotes de matéria-prima e o diagrama de causa e efeito da Unidade 1.
+Um sinal no gráfico é um pedido de investigação, e não uma ordem para ajustar a máquina. A primeira pergunta é sempre: **o que mudou?** Para responder, consulte o diário de bordo da máquina, o registro de trocas de ferramenta, os lotes de matéria-prima e o diagrama de causa e efeito da Unidade 1.
 
 Foi o que Marina fez com o subgrupo `{python} s19.numero`. O diário de bordo mostrava uma troca de pastilha pouco antes da coleta. Depois da troca, o operador mediu um único eixo, achou-o um pouco abaixo do nominal e somou uma correção ao *offset* da ferramenta. Um eixo isolado, porém, carrega a variação por causas comuns: a correção, feita com base nele, deslocou todo o processo para cima. É o **ajuste excessivo** da Unidade 1, agora visível no gráfico. A ação foi dupla: corrigir o *offset* com base na média de vários eixos e mudar o procedimento de troca de pastilha para que a correção use, no mínimo, um subgrupo completo.
 
@@ -317,11 +317,11 @@ Ponto dentro dos limites e sem padrão: **não mexa no processo**, mesmo que um 
 
 ### Limites de controle não são limites de especificação
 
-Os limites de controle vêm do processo: são calculados com os dados e dizem o que o processo faz quando está estável. Os limites de especificação vêm do cliente: estão no desenho e dizem o que a peça precisa ter. Um processo pode estar sob controle e produzir peças fora da especificação, como o turno B da Unidade 1, ou estar fora de controle com todas as peças dentro da especificação, como no subgrupo `{python} s19.numero`. O Exemplo 3 compara as duas faixas nos mesmos eixos.
+Os limites de controle vêm do processo: são calculados com os dados e dizem o que o processo faz quando está estável. Os limites de especificação vêm do cliente: estão no desenho e dizem o que a peça precisa ter. Um processo pode estar sob controle e produzir peças fora da especificação (um processo estável centrado fora do nominal ou com dispersão maior que a tolerância, por exemplo), ou estar fora de controle com todas as peças dentro da especificação, como no subgrupo `{python} s19.numero`. O Exemplo 3 compara as duas faixas nos mesmos eixos.
 
 ::: {.callout-warning}
 ## Nunca desenhe os limites de especificação no gráfico X̄
-O gráfico X̄ mostra médias de `{python} n` eixos, que variam bem menos que os eixos isolados. Comparar médias com os limites de especificação, que valem para cada eixo, é comparar coisas diferentes. Na Usinagem Horizonte, o LSE fica a cerca de `{python} br(lse_em_sigmas, 1)` desvios-padrão das médias acima da linha central. Para que a média de um subgrupo chegasse lá, o centro do processo teria de subir até perto do próprio LSE, e aí cerca de metade dos eixos já estaria fora da especificação.
+O gráfico X̄ mostra médias de cinco eixos, que variam bem menos que os eixos isolados. Comparar médias com os limites de especificação, que valem para cada eixo, é comparar coisas diferentes. Na Usinagem Horizonte, o LSE fica a cerca de `{python} br(lse_em_sigmas, 1)` desvios-padrão das médias acima da linha central. Para que a média de um subgrupo chegasse lá, o centro do processo teria de subir até perto do próprio LSE, e aí cerca de metade dos eixos já estaria fora da especificação.
 :::
 
 ## Exemplos resolvidos
@@ -422,12 +422,13 @@ print(": Três faixas para os mesmos eixos. {#tbl-u2-faixas}")
 ## Simulação {#u2-simulacao}
 
 ::: {.content-visible when-format="html"}
-Mova a média do processo a partir de um subgrupo e veja quantos subgrupos o gráfico X̄-R leva para dar o primeiro sinal. A simulação sorteia `{python} SIM_SUBGRUPOS` subgrupos de `{python} n` eixos, como os da Usinagem Horizonte, e os marca em um gráfico X̄-R com os **limites da Fase I** da unidade (`{python} mm(fase1.lic, 4)` mm a `{python} mm(fase1.lsc, 4)` mm no gráfico X̄; LSC de `{python} mm(fase1.lsc_r, 4)` mm no gráfico R). Antes do subgrupo escolhido, o processo é o da Fase I, com média `{python} mm(fase1.centro, 4)` mm e desvio-padrão $\hat{\sigma}$ = `{python} mm(fase1.sigma, 4)` mm. A partir dele, a média e o desvio-padrão mudam como você definir. Os controles de deslocamento e de dispersão usam $\hat{\sigma}$ como unidade, e a faixa cinza marca os subgrupos depois da mudança. Ao mover um controle, os mesmos números sorteados são reaproveitados, e só o botão sorteia uma nova amostra.
+Mova a média do processo a partir de um subgrupo e veja quantos subgrupos o gráfico X̄-R leva para dar o primeiro sinal. A simulação sorteia `{python} SIM_SUBGRUPOS` subgrupos de cinco eixos, como os da Usinagem Horizonte, e os marca em um gráfico X̄-R com os **limites da Fase I** da unidade (`{python} mm(fase1.lic, 4)` mm a `{python} mm(fase1.lsc, 4)` mm no gráfico X̄; LSC de `{python} mm(fase1.lsc_r, 4)` mm no gráfico R). Antes do subgrupo escolhido, o processo é o da Fase I, com média `{python} mm(fase1.centro, 4)` mm e desvio-padrão $\hat{\sigma}$ = `{python} mm(fase1.sigma, 4)` mm. A partir dele, a média e o desvio-padrão mudam como você definir. Os controles de deslocamento e de dispersão usam $\hat{\sigma}$ como unidade, e a faixa cinza marca os subgrupos depois da mudança. Ao mover um controle, os mesmos números sorteados são reaproveitados, e só o botão sorteia uma nova amostra.
 
 ```{ojs}
 //| echo: false
 // u2_* values (Phase I limits, in mm) and sim_* values come from the Python setup cell via ojs_define.
-fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas})
+// Negative numbers take the typographic minus sign (U+2212), as in the rest of the course.
+fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas}).replace("-", "\u2212")
 viewof inicio = Inputs.range([2, sim_subgrupos - 5], {value: sim_inicio, step: 1, label: "A mudança começa no subgrupo"})
 viewof desloc = Inputs.range([-3, 3], {value: 1, step: 0.25, label: "Deslocamento da média (em σ̂)"})
 viewof dispersao = Inputs.range([0.5, 3], {value: 1, step: 0.1, label: "Dispersão (× σ̂)"})
@@ -437,7 +438,7 @@ viewof semente = Inputs.button("Sortear outra amostra", {value: 7, reduce: v => 
 
 ```{ojs}
 //| echo: false
-// pure-js: the next four cells hold the logic that tests/test_u2_simulacao.py runs in Node and
+// pure-js: the next five cells hold the logic that tests/test_u2_texto.py runs in Node and
 // compares with cep.u2 (run rules, normal CDF, expected behaviour of the charts).
 regrasWE = (valores, centro, sigma) => {
   const z = valores.map(v => (v - centro) / sigma);
@@ -466,6 +467,12 @@ Phi = z => {
   const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
   return 0.5 * (1 + s * y);
 }
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+cercaValor = v => v >= 100 ? Math.floor(v / 10 + 0.5) * 10 : v  // "about" values of 100 or more go to the nearest 10 (as cep.fmt.cerca)
 ```
 
 ```{ojs}
@@ -522,7 +529,7 @@ foraR = subgrupos.filter(s => s.r > lim.lsc_r).map(s => s.k)
 sinaisX = regras_extras ? [...new Set([1, 2, 3, 4].flatMap(r => regras[r]))].sort((a, b) => a - b) : foraX
 // Rules that signal at subgroup k, for the labels.
 regrasEm = k => regras_extras ? [1, 2, 3, 4].filter(r => regras[r].includes(k)) : [1]
-md`A partir do subgrupo ${inicio}, a média do processo vai de ${fmt(lim.centro, 4)} mm para **${fmt(lim.centro + desloc * lim.sigma, 4)} mm** (deslocamento de ${fmt(desloc * lim.sigma, 4)} mm) e o desvio-padrão dos eixos, de ${fmt(lim.sigma, 4)} mm para **${fmt(dispersao * lim.sigma, 4)} mm**.`
+md`A partir do subgrupo ${inicio}, ${desloc === 0 ? `a média do processo continua em ${fmt(lim.centro, 4)} mm` : `a média do processo vai de ${fmt(lim.centro, 4)} mm para **${fmt(lim.centro + desloc * lim.sigma, 4)} mm** (deslocamento de ${fmt(desloc * lim.sigma, 4)} mm)`} e ${dispersao === 1 ? `o desvio-padrão dos eixos continua em ${fmt(lim.sigma, 4)} mm` : `o desvio-padrão dos eixos vai de ${fmt(lim.sigma, 4)} mm para **${fmt(dispersao * lim.sigma, 4)} mm**`}.`
 ```
 
 ```{ojs}
@@ -534,8 +541,10 @@ md`A partir do subgrupo ${inicio}, a média do processo vai de ${fmt(lim.centro,
   const y0 = d3.min(ys) - pad, y1 = d3.max(ys) + pad;
   const zonas = regras_extras ? [1, 2].flatMap(m => [lim.centro + m * lim.sm, lim.centro - m * lim.sm]) : [];
   const nomes = [{y: lim.lsc, t: "LSC"}, {y: lim.centro, t: "LC"}, {y: lim.lic, t: "LIC"}];
+  // The note fits only when the shaded region is wide enough, and only if something changed.
+  const rotuloMudanca = !(desloc === 0 && dispersao === 1) && inicio <= sim_subgrupos - 8;
   return Plot.plot({
-    width: w, height: estreito ? 250 : 300, marginLeft: 58, marginRight: 34, marginTop: 24,
+    width: w, height: estreito ? 260 : 310, marginLeft: 58, marginRight: 34, marginTop: 34,
     style: {fontSize: estreito ? "11px" : "12px"},
     x: {label: "Subgrupo", domain: [0.5, sim_subgrupos + 0.5], ticks: estreito ? 6 : 15},
     y: {label: "Média do subgrupo (mm)", domain: [y0, y1], tickFormat: d => fmt(d, 3), grid: true},
@@ -549,7 +558,7 @@ md`A partir do subgrupo ${inicio}, a média do processo vai de ${fmt(lim.centro,
       Plot.dot(subgrupos, {x: "k", y: "xb", fill: "#257de0", r: 3.5}),
       Plot.dot(subgrupos.filter(s => sinaisX.includes(s.k)), {x: "k", y: "xb", r: 8, stroke: "#dc3c3d", strokeWidth: 2, fill: "none"}),
       Plot.text(subgrupos.filter(s => sinaisX.includes(s.k)), {x: "k", y: "xb", text: s => regrasEm(s.k).join(","), dy: -16, fill: "#191919", fontWeight: "bold"}),
-      Plot.text([{x: inicio - 0.3, t: "depois da mudança"}], {x: "x", text: "t", frameAnchor: "top", textAnchor: "start", dy: 6, fill: "#666666"})
+      Plot.text(rotuloMudanca ? [{x: inicio - 0.3, t: "depois da mudança"}] : [], {x: "x", text: "t", frameAnchor: "bottom", textAnchor: "start", dy: -6, fill: "#666666"})
     ]
   });
 }
@@ -584,18 +593,25 @@ md`A partir do subgrupo ${inicio}, a média do processo vai de ${fmt(lim.centro,
   // First signal at or after the change, counting the first changed subgroup as 1.
   const depois = lista => lista.find(k => k >= inicio);
   const antes = lista => lista.filter(k => k < inicio).length;
+  const sinais = l => l.length === 0 ? "nenhum sinal" : l.length === 1 ? "1 sinal" : `${l.length} sinais`;
   const dito = k => k === undefined ? `nenhum nos ${sim_subgrupos} subgrupos` : `subgrupo ${k} (${k - inicio + 1}º depois da mudança)`;
   const kx = depois(foraX), kr = depois(foraR), ke = depois(sinaisX);
   const p = probFora(lim, u2_n, desloc, dispersao);
-  const cada = q => q < 1e-9 ? "praticamente nunca" : q < 1 / 1000 ? "menos de uma vez a cada 1.000 subgrupos" : `uma vez a cada ${fmt(1 / q, 1)} subgrupos`;
-  return md`**Gráfico X̄, regra 1:** primeiro sinal depois da mudança: ${dito(kx)}.${regras_extras ? `  \n**Com as regras 2 a 4:** primeiro sinal: ${dito(ke)}${ke === undefined ? "" : `, pela(s) regra(s) ${regrasEm(ke).join(", ")}`}.` : ""}  \n**Gráfico R:** primeiro sinal depois da mudança: ${dito(kr)}.  \n**Sinais antes da mudança** (alarmes falsos, já que nada mudou): ${antes(sinaisX)} no gráfico X̄ e ${antes(foraR)} no gráfico R.  \n**Valor esperado** com estes ajustes, pela regra 1: o gráfico X̄ tem um ponto fora ${cada(p.xbar)}; o gráfico R, ${cada(p.r)}. Cada sorteio varia em torno desses valores.`;
+  const cercaTxt = v => v >= 100 ? `cerca de ${fmt(cercaValor(v), 0)}` : fmt(v, 1);
+  const cada = q => q < 1e-9 ? "praticamente nunca" : q < 1 / 1000 ? "menos de uma vez a cada 1.000 subgrupos" : 1 / q < 1.05 ? "em praticamente todo subgrupo" : `uma vez a cada ${cercaTxt(1 / q)} subgrupos`;
+  const esperado = `**Valor esperado** com estes ajustes, pela regra 1: o gráfico X̄ tem um ponto fora ${cada(p.xbar)}; o gráfico R, ${cada(p.r)}. Cada sorteio varia em torno desses valores.`;
+  if (desloc === 0 && dispersao === 1) {
+    // Nothing changed: every signal is a false alarm.
+    return md`**Sem mudança no processo:** todo sinal é um alarme falso. **Gráfico X̄** (${regras_extras ? "regras 1 a 4" : "regra 1"}): ${sinais(sinaisX)} nos ${sim_subgrupos} subgrupos${sinaisX.length ? ` (subgrupo${sinaisX.length > 1 ? "s" : ""} ${sinaisX.join(", ")})` : ""}.  \n**Gráfico R:** ${sinais(foraR)}${foraR.length ? ` (subgrupo${foraR.length > 1 ? "s" : ""} ${foraR.join(", ")})` : ""}.  \n${esperado}`;
+  }
+  return md`**Gráfico X̄, regra 1:** primeiro sinal depois da mudança: ${dito(kx)}.${regras_extras ? `  \n**Com as regras 2 a 4:** primeiro sinal: ${dito(ke)}${ke === undefined ? "" : `, pela(s) regra(s) ${regrasEm(ke).join(", ")}`}.` : ""}  \n**Gráfico R:** primeiro sinal depois da mudança: ${dito(kr)}.  \n**Sinais antes da mudança** (alarmes falsos, já que nada mudou): ${antes(sinaisX)} no gráfico X̄ e ${antes(foraR)} no gráfico R.  \n${esperado}`;
 }
 ```
 
 **Para explorar.**
 
-1. Coloque a dispersão em 1,0 e o deslocamento em `{python} br(sim_desloc, 1)` (um desvio-padrão dos eixos, ou `{python} mm(sim_desloc * fase1.sigma, 4)` mm), com a mudança no subgrupo `{python} SIM_INICIO`. Sorteie várias amostras e anote em quantos subgrupos, contando o da mudança como o primeiro, o gráfico X̄ dá o primeiro sinal pela regra 1. Depois, ligue as regras 2 a 4 e compare. *Resposta:* em média, cerca de `{python} br(arl_desloc, 1)` subgrupos pela regra 1, mas cada sorteio varia muito: o sinal pode vir já no primeiro subgrupo ou depois do décimo. Com as regras 2 a 4, o primeiro sinal nunca vem depois do da regra 1, e com frequência vem antes. O custo são os alarmes falsos: volte o deslocamento a 0, mantenha as regras ligadas e sorteie várias amostras. De vez em quando aparece um sinal sem que nada tenha mudado.
-2. Volte o deslocamento a 0 e ponha a dispersão em `{python} br(sim_disp, 1)`, isto é, o desvio-padrão dos eixos dobrado a partir do subgrupo `{python} SIM_INICIO`. Qual gráfico dá sinal mais cedo, o X̄ ou o R? *Resposta:* o gráfico R. Com o desvio-padrão dobrado, a chance de uma amplitude passar do LSC é de `{python} pct(p_r_disp, 0)` por subgrupo (um sinal a cada `{python} br(arl_r_disp, 1)` subgrupos), contra `{python} pct(p_x_disp, 0)` no gráfico X̄ (a cada `{python} br(arl_x_disp, 1)`), porque a média não se moveu e só a dispersão das médias aumentou. Sem nenhuma mudança, a espera média pelo alarme falso é de `{python} br(arl_x_calmo, 0)` subgrupos no gráfico X̄ e de `{python} br(arl_r_calmo, 0)` no gráfico R.
+1. Coloque a dispersão em 1,0 e o deslocamento em `{python} br(sim_desloc, 1)` (um desvio-padrão dos eixos, ou `{python} mm(sim_desloc * fase1.sigma, 4)` mm), com a mudança no subgrupo `{python} SIM_INICIO`. Sorteie várias amostras e anote em quantos subgrupos, contando o da mudança como o primeiro, o gráfico X̄ dá o primeiro sinal pela regra 1. Depois, ligue as regras 2 a 4 e compare. *Resposta:* em média, cerca de `{python} cerca(arl_desloc)` subgrupos pela regra 1, mas cada sorteio varia muito: o sinal pode vir já no primeiro subgrupo ou depois do décimo. Com as regras 2 a 4, o primeiro sinal nunca vem depois do da regra 1, e com frequência vem antes. O custo são os alarmes falsos: volte o deslocamento a 0, mantenha as regras ligadas e sorteie várias amostras: sem mudança nenhuma, a simulação conta todo sinal como alarme falso, e de vez em quando ele aparece.
+2. Volte o deslocamento a 0 e ponha a dispersão em `{python} br(sim_disp, 1)`, isto é, o desvio-padrão dos eixos dobrado a partir do subgrupo `{python} SIM_INICIO`. Qual gráfico dá sinal mais cedo, o X̄ ou o R? *Resposta:* o gráfico R. Com o desvio-padrão dobrado, a chance de uma amplitude passar do LSC é de `{python} pct(p_r_disp, 0)` por subgrupo (um sinal a cada `{python} cerca(arl_r_disp)` subgrupos), contra `{python} pct(p_x_disp, 0)` no gráfico X̄ (a cada `{python} cerca(arl_x_disp)`), porque a média não se moveu e só a dispersão das médias aumentou. Sem nenhuma mudança, a espera média pelo alarme falso é de cerca de `{python} cerca(arl_x_calmo)` subgrupos no gráfico X̄ e de cerca de `{python} cerca(arl_r_calmo)` no gráfico R.
 :::
 
 ::: {.content-visible unless-format="html"}
