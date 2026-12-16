@@ -11,3 +11,8 @@
 .btn.btn-quarto:active {
   color: var(--bs-btn-active-color);
 }
+
+/* Wide tables scroll inside their own box on narrow screens instead of widening the page. */
+figure.quarto-float-tbl > div {
+  overflow-x: auto;
+}

@@ -20,6 +20,7 @@ Public course "Controle Estatístico de Processos" (series "Engenharia com Dados
 - Unit pages follow the unit template headings already in `unidades/*.qmd`.
 - Credit line (exact): "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA".
 - Never invent references, quotes or sources; mark anything unverified `[VERIFICAR]`.
+- The course owner does not have Montgomery's book (decided 2026-12-16): never cite a section, page or table of it. Support claims with sources that can be opened (NIST/SEMATECH e-Handbook, papers) or with a calculation the tests check, and soften or drop what has no such support. Montgomery stays in the reference list as further reading.
 - Work on a branch and open a PR; `main` deploys the public site.
 
 ## Link check (before announcing a unit)

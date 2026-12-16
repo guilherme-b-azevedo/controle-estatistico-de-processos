@@ -1,5 +1,7 @@
 """Brazilian number formatting for the course text (``1.234,56``)."""
 
+import math
+
 MINUS = "\u2212"  # typographic minus sign
 
 
@@ -26,6 +28,29 @@ def br(value: float, decimals: int = 2) -> str:
     if value < 0 and text.strip("0,.") != "":
         text = MINUS + text
     return text
+
+
+def cerca(value: float) -> str:
+    """Format an "about" figure: values of 100 or more go to the nearest 10, smaller ones keep one decimal.
+
+    Used after "cerca de" for averages such as the 370.4 subgroups between false alarms. The
+    simulation page does the same in JavaScript (``cercaValor``), and a test compares the two.
+
+    >>> cerca(370.4)
+    '370'
+    >>> cerca(371.65)
+    '370'
+    >>> cerca(216.7)
+    '220'
+    >>> cerca(4.5015)
+    '4,5'
+    """
+    return br(cerca_valor(value), 0 if value >= 100 else 1)
+
+
+def cerca_valor(value: float) -> float:
+    """The number behind :func:`cerca` (rounding half up, like JavaScript's ``Math.floor(v + 0.5)``)."""
+    return math.floor(value / 10 + 0.5) * 10 if value >= 100 else value
 
 
 def pct(fraction: float, decimals: int = 1) -> str:
