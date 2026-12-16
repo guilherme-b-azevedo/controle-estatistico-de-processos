@@ -24,12 +24,13 @@ import pytest
 
 from cep import datasets as D
 from cep import planilhas as P
-from cep import u1
+from cep import u1, u2
 
 TOL = 1e-9
 # Functions the workbooks may use: all exist in Excel 2010+ and LibreOffice Calc.
 PERMITIDAS = {
-    "AVERAGE", "COUNT", "COUNTIFS", "IF", "MAX", "MEDIAN", "MIN", "OR", "ROUND", "SQRT", "SUM",
+    "ABS", "AND", "AVERAGE", "COUNT", "COUNTIF", "COUNTIFS", "IF", "MAX", "MEDIAN", "MIN", "OR", "ROUND",
+    "SQRT", "SUM", "SUMIF",
     "_xlfn.NORM.S.DIST", "_xlfn.STDEV.S",
 }
 
@@ -88,6 +89,55 @@ def esperado_u1() -> dict[tuple[str, str], float]:
     return exp
 
 
+def esperado_u2(n_fase: int = D.U2_SHIFT_FROM - 1) -> dict[tuple[str, str], object]:
+    """Every formula cell of the Unit 2 workbook and the value it must compute.
+
+    ``n_fase`` is the number of subgroups used for the limits (parameter N_FASE1).
+    """
+    sub, ind = u2.carregar_subgrupos(), u2.carregar_individuais()
+    exp: dict[tuple[str, str], object] = {}
+
+    # X-bar/R sheet
+    lim = u2.limites_xbar_r(sub[:n_fase])
+    xb, rr = [s.media for s in sub], [s.amplitude for s in sub]
+    z = u2.escores_z(xb, lim.centro, lim.sigma_media)
+    reg = u2.regras(xb, lim.centro, lim.sigma_media)
+    f_x, f_r = u2.fora(xb, lim.lic, lim.lsc), u2.fora(rr, lim.lic_r, lim.lsc_r)
+    resumo = [n_fase, lim.soma_medias, lim.soma_amplitudes, lim.centro, lim.rbar, lim.sigma, lim.sigma_media,
+              lim.lsc, lim.lic, lim.lsc_r, lim.lic_r, len(f_x), len(f_r)]
+    for i, v in enumerate(resumo, start=3):
+        exp[("Xbarra-R", f"B{i}")] = v
+    for k, s in enumerate(sub, start=1):
+        i = P.U2_XR_PRIMEIRA + k - 1
+        valores = [s.numero, s.data_hora, xb[k - 1], rr[k - 1], lim.centro, lim.lic, lim.lsc, lim.rbar,
+                   lim.lic_r, lim.lsc_r, z[k - 1], int(k in f_x), int(k in f_r),
+                   int(k in reg[2]), int(k in reg[3]), int(k in reg[4])]
+        for col, v in zip("ABCDEFGHIJKLMNOP", valores):
+            exp[("Xbarra-R", f"{col}{i}")] = v
+
+    # I-MR sheet
+    x = [r["diametro_mm"] for r in ind]
+    mr = u2.amplitudes_moveis(x)
+    li = u2.limites_imr(x)
+    zi = u2.escores_z(x, li.media, li.sigma)
+    regi = u2.regras(x, li.media, li.sigma)
+    f_i, f_mr = u2.fora(x, li.lic, li.lsc), [j + 1 for j in u2.fora(mr, li.lic_mr, li.lsc_mr)]
+    resumo = [li.n, li.soma, li.media, len(mr), li.soma_mr, li.mrbar, li.sigma, li.lsc, li.lic, li.lsc_mr,
+              li.lic_mr, len(f_i), len(f_mr)]
+    for i, v in enumerate(resumo, start=3):
+        exp[("I-MR", f"B{i}")] = v
+    for k, r in enumerate(ind, start=1):
+        i = P.U2_IMR_PRIMEIRA + k - 1
+        valores = {"A": r["lote"], "B": r["data"], "C": x[k - 1], "E": li.media, "F": li.lic, "G": li.lsc,
+                   "K": zi[k - 1], "L": int(k in f_i), "N": int(k in regi[2]), "O": int(k in regi[3]),
+                   "P": int(k in regi[4]), "Q": int(not D.LSL_MM <= x[k - 1] <= D.USL_MM)}
+        if k > 1:
+            valores |= {"D": mr[k - 2], "H": li.mrbar, "I": li.lic_mr, "J": li.lsc_mr, "M": int(k in f_mr)}
+        for col, v in valores.items():
+            exp[("I-MR", f"{col}{i}")] = v
+    return exp
+
+
 def celulas_com_formula(path: Path) -> set[tuple[str, str]]:
     wb = openpyxl.load_workbook(path)
     return {
@@ -99,11 +149,15 @@ def celulas_com_formula(path: Path) -> set[tuple[str, str]]:
     }
 
 
-def conferir(calculado: dict[tuple[str, str], object], exp: dict[tuple[str, str], float]) -> None:
+def conferir(calculado: dict[tuple[str, str], object], exp: dict[tuple[str, str], object]) -> None:
     erros = []
     for chave, v in exp.items():
         got = calculado.get(chave)
-        if not isinstance(got, (int, float)) or abs(float(got) - v) > TOL * max(1.0, abs(v)):
+        if isinstance(v, str):
+            ok = got == v
+        else:
+            ok = isinstance(got, (int, float)) and abs(float(got) - v) <= TOL * max(1.0, abs(v))
+        if not ok:
             erros.append(f"{chave}: got {got!r}, expected {v!r}")
     assert not erros, "\n".join(erros[:20])
 
@@ -118,11 +172,32 @@ def arquivo_u1(tmp_path_factory) -> Path:
     return path
 
 
+@pytest.fixture(scope="module")
+def arquivo_u2(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("planilhas") / P.U2_ARQUIVO
+    P.planilha_u2().save(path)
+    return path
+
+
+def arquivo_u2_com_fase_completa(tmp_path: Path) -> Path:
+    """The Unit 2 workbook with every subgroup used for the limits (N_FASE1 = 25), as the text suggests."""
+    wb = P.planilha_u2()
+    (titulo, ref), = wb.defined_names["N_FASE1"].destinations
+    wb[titulo][ref.replace("$", "")].value = D.U2_SUBGROUPS
+    path = tmp_path / P.U2_ARQUIVO
+    wb.save(path)
+    return path
+
+
 # --- Structure --------------------------------------------------------------------------
 
 
 def test_every_formula_cell_has_an_expected_value(arquivo_u1):
     assert celulas_com_formula(arquivo_u1) == set(esperado_u1())
+
+
+def test_every_formula_cell_of_unit_2_has_an_expected_value(arquivo_u2):
+    assert celulas_com_formula(arquivo_u2) == set(esperado_u2())
 
 
 def test_sheets_names_and_parameters(arquivo_u1):
@@ -142,10 +217,39 @@ def test_sheets_names_and_parameters(arquivo_u1):
     assert len(wb["Histograma"]._charts) == 2 and len(wb["Sequência"]._charts) == 1
 
 
-def test_portable_formulas_and_no_macros(arquivo_u1):
-    with zipfile.ZipFile(arquivo_u1) as z:
+def test_unit_2_sheets_parameters_and_data(arquivo_u2):
+    wb = openpyxl.load_workbook(arquivo_u2)
+    assert wb.sheetnames == ["Leia-me", "Parâmetros", "Dados", "Xbarra-R", "I-MR"]
+    esperado = {"NOMINAL": D.NOMINAL_MM, "LIE": D.LSL_MM, "LSE": D.USL_MM, "N_FASE1": D.U2_SHIFT_FROM - 1,
+                "K_A2": u2.A2, "K_D3": u2.D3, "K_D4": u2.D4, "K_D2": u2.D2, "K_D2MR": u2.D2_MR,
+                "K_D3MR": u2.D3_MR, "K_E2": u2.E2, "K_D4MR": u2.D4_MR}
+    assert set(wb.defined_names) == set(esperado)
+    for nome, valor in esperado.items():
+        (titulo, ref), = wb.defined_names[nome].destinations
+        assert wb[titulo][ref.replace("$", "")].value == valor, nome
+    dados = wb["Dados"]
+    for i, s in enumerate(u2.carregar_subgrupos(), start=2):
+        assert (dados[f"A{i}"].value, dados[f"B{i}"].value) == (s.numero, s.data_hora)
+        assert tuple(dados.cell(i, 3 + j).value for j in range(D.U2_SUBGROUP_SIZE)) == s.valores
+    for i, r in enumerate(u2.carregar_individuais(), start=2):
+        assert (dados[f"I{i}"].value, dados[f"J{i}"].value, dados[f"K{i}"].value) == (
+            r["lote"], r["data"], r["diametro_mm"])
+    leia = "\n".join(str(c.value) for c in wb["Leia-me"]["A"] if c.value)
+    assert P.CREDITO in leia and "CC BY 4.0" in leia
+    assert len(wb["Xbarra-R"]._charts) == 2 and len(wb["I-MR"]._charts) == 2
+
+
+def test_unit_2_phase_parameter_is_a_validated_input(arquivo_u2):
+    ws = openpyxl.load_workbook(arquivo_u2)["Parâmetros"]
+    (validacao,) = ws.data_validations.dataValidation
+    assert validacao.type == "whole" and (validacao.formula1, validacao.formula2) == ("2", str(D.U2_SUBGROUPS))
+    assert ws["B5"].value == D.U2_SHIFT_FROM - 1 and ws["B5"].fill.fgColor.rgb.endswith("FFF2CC")
+
+
+def _formulas_portateis(path):
+    with zipfile.ZipFile(path) as z:
         assert not any("vba" in n.lower() for n in z.namelist())
-    wb = openpyxl.load_workbook(arquivo_u1)
+    wb = openpyxl.load_workbook(path)
     for ws in wb.worksheets:
         for row in ws.iter_rows():
             for c in row:
@@ -155,10 +259,28 @@ def test_portable_formulas_and_no_macros(arquivo_u1):
                 assert not isinstance(c.value, openpyxl.worksheet.formula.ArrayFormula)
 
 
-def test_committed_file_matches_builder(arquivo_u1):
-    """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
-    novo = openpyxl.load_workbook(arquivo_u1)
-    salvo = openpyxl.load_workbook(P.PLANILHAS_DIR / P.U1_ARQUIVO)
+def test_portable_formulas_and_no_macros(arquivo_u1):
+    _formulas_portateis(arquivo_u1)
+
+
+def test_unit_2_portable_formulas_and_no_macros(arquivo_u2):
+    _formulas_portateis(arquivo_u2)
+
+
+def test_unit_2_constants_are_not_typed_inside_formulas(arquivo_u2):
+    """Constants live in the Parâmetros sheet (named cells), so a formula never carries a typed A2, D4, ..."""
+    wb = openpyxl.load_workbook(arquivo_u2)
+    proibidos = {str(v) for v in (u2.A2, u2.D4, u2.D2, u2.D2_MR, u2.E2, u2.D4_MR)}
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    assert not proibidos & set(re.findall(r"\d+\.\d+", c.value)), f"{ws.title}!{c.coordinate}"
+
+
+def _confere_arquivo_salvo(nome, novo_path):
+    novo = openpyxl.load_workbook(novo_path)
+    salvo = openpyxl.load_workbook(P.PLANILHAS_DIR / nome)
     assert salvo.sheetnames == novo.sheetnames
     assert set(salvo.defined_names) == set(novo.defined_names)
     for a, b in zip(salvo.worksheets, novo.worksheets):
@@ -167,23 +289,45 @@ def test_committed_file_matches_builder(arquivo_u1):
         ], a.title
 
 
+def test_committed_file_matches_builder(arquivo_u1):
+    """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
+    _confere_arquivo_salvo(P.U1_ARQUIVO, arquivo_u1)
+
+
+def test_committed_file_of_unit_2_matches_builder(arquivo_u2):
+    """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
+    _confere_arquivo_salvo(P.U2_ARQUIVO, arquivo_u2)
+
+
 # --- Recalculation ----------------------------------------------------------------------
 
 
-def test_recalculated_with_formulas_matches_cep_u1(arquivo_u1):
+def _recalcular_com_formulas(path: Path) -> dict[tuple[str, str], object]:
     formulas = pytest.importorskip("formulas")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        sol = formulas.ExcelModel().loads(str(arquivo_u1)).finish().calculate()
+        sol = formulas.ExcelModel().loads(str(path)).finish().calculate()
     calculado = {}
     padrao = re.compile(r"^'\[[^\]]+\](.+)'!([A-Z]+[0-9]+)$")
-    titulos = {t.upper(): t for t in openpyxl.load_workbook(arquivo_u1).sheetnames}
+    titulos = {t.upper(): t for t in openpyxl.load_workbook(path).sheetnames}
     for chave, v in sol.items():
         m = padrao.match(chave)
         if m and m.group(1) in titulos:
             valor = np.asarray(getattr(v, "value", v)).ravel()[0]
             calculado[(titulos[m.group(1)], m.group(2))] = valor.item() if hasattr(valor, "item") else valor
-    conferir(calculado, esperado_u1())
+    return calculado
+
+
+def test_recalculated_with_formulas_matches_cep_u1(arquivo_u1):
+    conferir(_recalcular_com_formulas(arquivo_u1), esperado_u1())
+
+
+def test_recalculated_with_formulas_matches_cep_u2(arquivo_u2):
+    conferir(_recalcular_com_formulas(arquivo_u2), esperado_u2())
+
+
+def test_unit_2_with_all_subgroups_in_phase_1_recalculated_with_formulas(tmp_path):
+    conferir(_recalcular_com_formulas(arquivo_u2_com_fase_completa(tmp_path)), esperado_u2(D.U2_SUBGROUPS))
 
 
 def _soffice() -> str | None:
@@ -200,7 +344,7 @@ def _soffice() -> str | None:
     return None
 
 
-def test_recalculated_with_libreoffice_matches_cep_u1(arquivo_u1, tmp_path):
+def _recalcular_com_libreoffice(arquivo: Path, tmp_path: Path) -> dict[tuple[str, str], object]:
     soffice = _soffice()
     if soffice is None:
         if os.environ.get("REQUIRE_SOFFICE"):
@@ -210,9 +354,21 @@ def test_recalculated_with_libreoffice_matches_cep_u1(arquivo_u1, tmp_path):
     saida = tmp_path / "recalculado"
     subprocess.run(
         [soffice, f"-env:UserInstallation={perfil}", "--headless", "--norestore",
-         "--convert-to", "xlsx", "--outdir", str(saida), str(arquivo_u1)],
+         "--convert-to", "xlsx", "--outdir", str(saida), str(arquivo)],
         check=True, capture_output=True, timeout=180,
     )
-    wb = openpyxl.load_workbook(saida / P.U1_ARQUIVO, data_only=True)
-    calculado = {(ws, ref): wb[ws][ref].value for ws, ref in esperado_u1()}
-    conferir(calculado, esperado_u1())
+    wb = openpyxl.load_workbook(saida / arquivo.name, data_only=True)
+    return {(ws.title, c.coordinate): c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row}
+
+
+def test_recalculated_with_libreoffice_matches_cep_u1(arquivo_u1, tmp_path):
+    conferir(_recalcular_com_libreoffice(arquivo_u1, tmp_path), esperado_u1())
+
+
+def test_recalculated_with_libreoffice_matches_cep_u2(arquivo_u2, tmp_path):
+    conferir(_recalcular_com_libreoffice(arquivo_u2, tmp_path), esperado_u2())
+
+
+def test_unit_2_with_all_subgroups_in_phase_1_recalculated_with_libreoffice(tmp_path):
+    arquivo = arquivo_u2_com_fase_completa(tmp_path)
+    conferir(_recalcular_com_libreoffice(arquivo, tmp_path / "lo"), esperado_u2(D.U2_SUBGROUPS))

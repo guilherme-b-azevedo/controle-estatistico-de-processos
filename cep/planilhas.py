@@ -14,7 +14,7 @@ files portable between Excel and LibreOffice Calc, in any language:
 
 openpyxl stores formulas without cached results; Excel and LibreOffice compute
 them when the file is opened. ``tests/test_planilhas.py`` recalculates them and
-compares every result with ``cep.u1``.
+compares every result with ``cep.u1`` and ``cep.u2``.
 """
 
 from __future__ import annotations
@@ -24,15 +24,18 @@ from pathlib import Path
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, Reference
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
 from cep import datasets as D
-from cep import u1
+from cep import u1, u2
 from cep.fmt import br
 
 PLANILHAS_DIR = Path(__file__).resolve().parent.parent / "planilhas"
 U1_ARQUIVO = "u1_variacao.xlsx"
+U2_ARQUIVO = "u2_controle_variaveis.xlsx"
 
 CREDITO = "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA"
 CURSO_URL = "https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/"
@@ -52,6 +55,8 @@ NEGRITO = Font(bold=True)
 TITULO = Font(bold=True, size=14)
 CABECALHO_FILL = PatternFill("solid", fgColor="DDEBF7")
 ENTRADA_FILL = PatternFill("solid", fgColor="FFF2CC")
+CONSTANTE_FILL = PatternFill("solid", fgColor="EDEDED")
+SINAL_FILL = PatternFill("solid", bgColor="F4B6B6", fgColor="F4B6B6")  # conditional format: signal
 
 # Histogram classes: same edges as the unit's figure (cep.figuras.histogramas).
 HIST_INICIO_UM, HIST_FIM_UM, HIST_PASSO_UM = 24_940, 25_070, 5
@@ -338,7 +343,324 @@ def planilha_u1(linhas: list[dict] | None = None) -> Workbook:
     return wb
 
 
-PLANILHAS = {U1_ARQUIVO: planilha_u1}
+# --- Unit 2 -------------------------------------------------------------------------
+
+# Layout of the Unit 2 sheets. The tests read the cells through these constants.
+U2_XR_CABECALHO, U2_XR_PRIMEIRA = 18, 19
+U2_IMR_CABECALHO, U2_IMR_PRIMEIRA = 18, 19
+U2_DADOS_XR_COLUNAS = "CDEFG"  # the five shafts of each subgroup in the data sheet
+U2_N_FASE1_PADRAO = D.U2_SHIFT_FROM - 1
+
+# (label, cell name, value, number format, origin text, is an input)
+U2_PARAMETROS = [
+    ("Valor nominal (mm)", "NOMINAL", D.NOMINAL_MM, MM, "Desenho do cliente", True),
+    ("Limite inferior de especificação, LIE (mm)", "LIE", D.LSL_MM, MM, "Desenho do cliente", True),
+    ("Limite superior de especificação, LSE (mm)", "LSE", D.USL_MM, MM, "Desenho do cliente", True),
+    ("Subgrupos usados para calcular os limites (Fase I)", "N_FASE1", U2_N_FASE1_PADRAO, INT,
+     f"Entrada: de 2 a {D.U2_SUBGROUPS}. Os {D.U2_SHIFT_FROM - 1} primeiros são anteriores à mudança de média (Fase I).", True),
+    ("A₂ (n = 5)", "K_A2", u2.A2, "0.000", "Montgomery (2013), apêndice VI; NIST/SEMATECH, seção 6.3.2.1", False),
+    ("D₃ (n = 5)", "K_D3", u2.D3, "0.000", "Montgomery (2013), apêndice VI; NIST/SEMATECH, seção 6.3.2.1", False),
+    ("D₄ (n = 5)", "K_D4", u2.D4, "0.000", "Montgomery (2013), apêndice VI (o NIST imprime 2,115)", False),
+    ("d₂ (n = 5)", "K_D2", u2.D2, "0.000", "Montgomery (2013), apêndice VI", False),
+    ("d₂ (amplitude móvel de 2)", "K_D2MR", u2.D2_MR, "0.000", "NIST/SEMATECH, seção 6.3.2.2", False),
+    ("D₃ (amplitude móvel de 2)", "K_D3MR", u2.D3_MR, "0.000", "NIST/SEMATECH, seção 6.3.2.1", False),
+    ("E₂ = 3 / d₂ (amplitude móvel de 2)", "K_E2", u2.E2, "0.00", "3 / 1,128, arredondado como nas tabelas", False),
+    ("D₄ (amplitude móvel de 2)", "K_D4MR", u2.D4_MR, "0.000", "NIST/SEMATECH, seção 6.3.2.1", False),
+]
+
+
+def _u2_leia_me(wb: Workbook, k: int, n_lotes: int) -> None:
+    ws = wb.active
+    ws.title = "Leia-me"
+    linhas = [
+        ("Controle Estatístico de Processos · Unidade 2: Gráficos de controle para variáveis (X̄-R e I-MR)", TITULO),
+        ("Planilha de apoio da unidade (sem macros; funciona no Excel e no LibreOffice Calc).", None),
+        ("", None),
+        ("Para que serve", NEGRITO),
+        (("Refazer, com fórmulas visíveis, os cálculos dos Exemplos 1 e 2: médias e amplitudes dos subgrupos,"
+          " limites dos gráficos X̄-R e I-MR, e a marcação dos pontos que dão sinal. Os gráficos se atualizam"
+          " quando você muda um dado ou um parâmetro."), None),
+        ("", None),
+        ("De onde vêm os dados", NEGRITO),
+        ((f"Diâmetro (mm) dos eixos da Usinagem Horizonte, fábrica fictícia do curso: {k} subgrupos de"
+          f" {D.U2_SUBGROUP_SIZE} eixos, um por hora, e {n_lotes} lotes da versão especial, um eixo por lote."
+          " Os dados são simulados e são os mesmos dos arquivos dados/u2_subgrupos.csv e"
+          " dados/u2_individuais.csv."), None),
+        ("", None),
+        ("Abas", NEGRITO),
+        (("Parâmetros: valor nominal, limites de especificação, número de subgrupos da Fase I e constantes"
+          " das tabelas. As células em amarelo podem ser alteradas; as cinzas são constantes das tabelas."), None),
+        ("Dados: os diâmetros dos subgrupos (um subgrupo por linha) e dos lotes.", None),
+        (("Xbarra-R: média e amplitude de cada subgrupo, linhas centrais, limites e dois gráficos (X̄ e R). Colunas"
+          " de sinal: Fora X̄ e Fora R (regra 1) e Regra 2, 3 e 4 (sequências, só para X̄). 1 = sinal."), None),
+        (("I-MR: valor e amplitude móvel de cada lote, limites e dois gráficos (I e MR). Mesmas colunas de sinal;"
+          " a última marca os lotes fora da especificação."), None),
+        ("", None),
+        ("Experimente", NEGRITO),
+        (f"Na aba Parâmetros, mude o número de subgrupos da Fase I de {U2_N_FASE1_PADRAO} para {k}: a linha central"
+         f" sobe, os limites se deslocam e o subgrupo {D.U2_SHIFT_FROM} deixa de dar sinal (como na tabela que compara as duas escolhas, no texto).", None),
+        ("", None),
+        ("Dica", NEGRITO),
+        (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com"
+          " os nomes em português: MÉDIA, MÁXIMO, MÍNIMO, ABS, SE, OU, E, SOMASE, CONT.NÚM e CONT.SE."), None),
+        ("", None),
+        ("Curso", NEGRITO),
+        (CURSO_URL, None),
+        (CREDITO, None),
+        (LICENCA, None),
+    ]
+    for i, (texto, fonte) in enumerate(linhas, start=1):
+        c = ws.cell(i, 1, texto)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        if fonte is not None:
+            c.font = fonte
+    ws.column_dimensions["A"].width = 110
+
+
+def _u2_parametros(wb: Workbook, k: int) -> None:
+    ws = wb.create_sheet("Parâmetros")
+    _cabecalho(ws, 1, ["Parâmetro", "Valor", "Nome da célula", "Origem"])
+    for i, (rotulo, nome, valor, fmt, origem, entrada) in enumerate(U2_PARAMETROS, start=2):
+        ws.cell(i, 1, rotulo)
+        c = ws.cell(i, 2, valor)
+        c.number_format = fmt
+        c.fill = ENTRADA_FILL if entrada else CONSTANTE_FILL
+        ws.cell(i, 3, nome)
+        ws.cell(i, 4, origem)
+        wb.defined_names[nome] = DefinedName(nome, attr_text=f"'{ws.title}'!$B${i}")
+    n_fase = 2 + [p[1] for p in U2_PARAMETROS].index("N_FASE1")
+    validacao = DataValidation(type="whole", operator="between", formula1="2", formula2=str(k), allow_blank=False,
+                               showErrorMessage=True, errorTitle="Valor inválido",
+                               error=f"Informe um número inteiro de 2 a {k}.")
+    ws.add_data_validation(validacao)
+    validacao.add(f"B{n_fase}")
+    nota = len(U2_PARAMETROS) + 3
+    notas = [
+        (f"Especificação do cliente: {br(D.NOMINAL_MM, 3)} ± {br(D.USL_MM - D.NOMINAL_MM, 3)} mm. Ela vale para cada eixo"
+         " e não entra nos limites de controle."),
+        "As constantes valem para subgrupos de 5 eixos (gráfico X̄-R) e para amplitudes móveis de 2 valores (gráfico I-MR).",
+        "As outras abas usam estas células pelos nomes da terceira coluna.",
+    ]
+    for j, texto in enumerate(notas):
+        ws.cell(nota + j, 1, texto)
+    _larguras(ws, {"A": 52, "B": 12, "C": 16, "D": 72})
+
+
+def _u2_dados(wb: Workbook, sub: list[u2.Subgrupo], ind: list[dict]) -> None:
+    ws = wb.create_sheet("Dados")
+    n = D.U2_SUBGROUP_SIZE
+    _cabecalho(ws, 1, ["subgrupo", "data_hora"] + [f"x{j}" for j in range(1, n + 1)] + ["", "lote", "data", "diametro_mm"])
+    for i, s in enumerate(sub, start=2):
+        ws.cell(i, 1, s.numero)
+        ws.cell(i, 2, s.data_hora)
+        for j, v in enumerate(s.valores):
+            ws.cell(i, 3 + j, v).number_format = MM
+    for i, r in enumerate(ind, start=2):
+        ws.cell(i, 9, r["lote"])
+        ws.cell(i, 10, r["data"])
+        ws.cell(i, 11, r["diametro_mm"]).number_format = MM
+    ws.cell(len(sub) + 3, 1, "x1 a x5: diâmetros (mm) dos cinco eixos do subgrupo, na ordem de produção.")
+    ws.freeze_panes = "A2"
+    _larguras(ws, {"A": 10, "B": 17, "C": 9, "D": 9, "E": 9, "F": 9, "G": 9, "H": 3, "I": 8, "J": 12, "K": 14})
+
+
+def _u2_janela(coluna: str, linha: int, primeira: int, tamanho: int) -> str:
+    return f"{coluna}{max(primeira, linha - tamanho + 1)}:{coluna}{linha}"
+
+
+def _u2_regras_formulas(z: str, linha: int, primeira: int) -> tuple[str, str, str]:
+    """Formulas of run rules 2, 3 and 4 for the z-score in column ``z`` at row ``linha``."""
+    zi = f"{z}{linha}"
+    j3, j5, j8 = (_u2_janela(z, linha, primeira, t) for t in (3, 5, 8))
+    r2 = (f'=IF(AND(COUNT({j3})=3,OR(AND({zi}>2,COUNTIF({j3},">2")>=2),'
+          f'AND({zi}<-2,COUNTIF({j3},"<-2")>=2))),1,0)')
+    r3 = (f'=IF(AND(COUNT({j5})=5,OR(AND({zi}>1,COUNTIF({j5},">1")>=4),'
+          f'AND({zi}<-1,COUNTIF({j5},"<-1")>=4))),1,0)')
+    r4 = f'=IF(OR(COUNTIF({j8},">0")=8,COUNTIF({j8},"<0")=8),1,0)'
+    return r2, r3, r4
+
+
+def _u2_marcar_sinais(ws, intervalo: str, formula: str) -> None:
+    ws.conditional_formatting.add(intervalo, FormulaRule(formula=[formula], fill=SINAL_FILL))
+
+
+def _u2_linha_grafico(chart, nomes_estilos) -> None:
+    """Style the series of a control chart: first the data, then limit and centre lines."""
+    dados, *linhas = chart.series
+    dados.smooth = False
+    dados.marker.symbol = "circle"
+    dados.marker.size = 5
+    for serie, (cor, traco) in zip(linhas, nomes_estilos):
+        serie.smooth = False
+        serie.marker.symbol = "none"
+        serie.graphicalProperties.line.solidFill = cor
+        if traco:
+            serie.graphicalProperties.line.dashStyle = traco
+
+
+def _u2_xbarra_r(wb: Workbook, k: int) -> None:
+    ws = wb.create_sheet("Xbarra-R")
+    h, p = U2_XR_CABECALHO, U2_XR_PRIMEIRA
+    u = p + k - 1
+    ws.cell(1, 1, "Gráfico X̄-R: limites calculados com os primeiros m subgrupos (Fase I) e aplicados a todos").font = NEGRITO
+    ws.cell(2, 1, "m é o parâmetro N_FASE1 (aba Parâmetros). Células vermelhas: pontos que dão sinal.")
+    col_n, col_xb, col_r = f"$A${p}:$A${u}", f"$C${p}:$C${u}", f"$D${p}:$D${u}"
+    resumo = [
+        ("Subgrupos usados na Fase I, m", "=N_FASE1", INT),
+        ("Soma das médias, Σ x̄ᵢ (mm)", f'=SUMIF({col_n},"<="&B3,{col_xb})', MM4),
+        ("Soma das amplitudes, Σ Rᵢ (mm)", f'=SUMIF({col_n},"<="&B3,{col_r})', MM),
+        ("Média das médias, x̿ (mm)", "=B4/B3", MM4),
+        ("Amplitude média, R̄ (mm)", "=B5/B3", "0.00000"),
+        ("Desvio-padrão dos eixos, σ̂ = R̄ / d₂ (mm)", "=B7/K_D2", MM4),
+        ("Desvio-padrão das médias, A₂R̄ / 3 (mm)", "=K_A2*B7/3", "0.00000"),
+        ("LSC do gráfico X̄ = x̿ + A₂R̄ (mm)", "=B6+K_A2*B7", MM4),
+        ("LIC do gráfico X̄ = x̿ − A₂R̄ (mm)", "=B6-K_A2*B7", MM4),
+        ("LSC do gráfico R = D₄R̄ (mm)", "=K_D4*B7", MM4),
+        ("LIC do gráfico R = D₃R̄ (mm)", "=K_D3*B7", MM4),
+        ("Subgrupos além dos limites do gráfico X̄ (regra 1)", f"=SUM(L{p}:L{u})", INT),
+        ("Subgrupos além do LSC do gráfico R", f"=SUM(M{p}:M{u})", INT),
+    ]
+    for i, (rotulo, formula, fmt) in enumerate(resumo, start=3):
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    _cabecalho(ws, h, ["Subgrupo", "Data e hora", "X̄ (mm)", "R (mm)", "LC X̄", "LIC X̄", "LSC X̄", "LC R", "LIC R",
+                       "LSC R", "z da média", "Fora X̄ (regra 1)", "Fora R", "Regra 2", "Regra 3", "Regra 4"])
+    ws.row_dimensions[h].height = 32
+    for i in range(p, u + 1):
+        d = i - p + 2  # row in the data sheet
+        ws.cell(i, 1, f"=Dados!A{d}")
+        ws.cell(i, 2, f"=Dados!B{d}")
+        ws.cell(i, 3, f"=AVERAGE(Dados!C{d}:G{d})").number_format = MM4
+        ws.cell(i, 4, f"=MAX(Dados!C{d}:G{d})-MIN(Dados!C{d}:G{d})").number_format = MM
+        ws.cell(i, 5, "=$B$6").number_format = MM4
+        ws.cell(i, 6, "=$B$11").number_format = MM4
+        ws.cell(i, 7, "=$B$10").number_format = MM4
+        ws.cell(i, 8, "=$B$7").number_format = MM4
+        ws.cell(i, 9, "=$B$13").number_format = MM4
+        ws.cell(i, 10, "=$B$12").number_format = MM4
+        ws.cell(i, 11, f"=(C{i}-$B$6)/$B$9").number_format = Z
+        ws.cell(i, 12, f"=IF(OR(C{i}<F{i},C{i}>G{i}),1,0)").number_format = INT
+        ws.cell(i, 13, f"=IF(OR(D{i}<I{i},D{i}>J{i}),1,0)").number_format = INT
+        for col, f in zip((14, 15, 16), _u2_regras_formulas("K", i, p)):
+            ws.cell(i, col, f).number_format = INT
+    _u2_marcar_sinais(ws, f"C{p}:C{u}", f"$L{p}=1")
+    _u2_marcar_sinais(ws, f"D{p}:D{u}", f"$M{p}=1")
+    _u2_marcar_sinais(ws, f"L{p}:P{u}", f"L{p}=1")
+    nota = u + 2
+    ws.cell(nota, 1, ("Regra 2: dois de três pontos além de 2 desvios-padrão, do mesmo lado. Regra 3: quatro de cinco além de 1"
+                      " desvio-padrão, do mesmo lado. Regra 4: oito seguidos do mesmo lado da linha central."))
+    ws.cell(nota + 1, 1, ("O desvio-padrão da média é o da coluna z. O sinal vai para o ponto que completa o padrão, e esse ponto"
+                          " precisa estar além da linha da regra. As regras 2 a 4 valem só para o gráfico X̄."))
+    cats = Reference(ws, min_col=1, min_row=p, max_row=u)
+    for ancora, titulo, colunas, eixo, largura in (
+        ("D2", "Gráfico X̄: média de cada subgrupo", (3, 5, 6, 7), "Média do subgrupo (mm)", 12.5),
+        ("K2", "Gráfico R: amplitude de cada subgrupo", (4, 8, 9, 10), "Amplitude (mm)", 12.5),
+    ):
+        chart = LineChart()
+        chart.title = titulo
+        chart.x_axis.title = "Subgrupo"
+        chart.y_axis.title = eixo
+        chart.y_axis.number_format = MM
+        for col in colunas:
+            chart.add_data(Reference(ws, min_col=col, min_row=h, max_row=u), titles_from_data=True)
+        chart.set_categories(cats)
+        _u2_linha_grafico(chart, (("595959", None), ("C00000", "dash"), ("C00000", "dash")))
+        chart.height, chart.width = 7.5, largura
+        chart.legend.position = "b"
+        _sem_cantos(chart)
+        ws.add_chart(chart, ancora)
+    ws.freeze_panes = f"A{p}"
+    _larguras(ws, {"A": 48, "B": 17, **{c: 11 for c in "CDEFGHIJK"}, "L": 13, "M": 9, "N": 9, "O": 9, "P": 9})
+
+
+def _u2_imr(wb: Workbook, n: int) -> None:
+    ws = wb.create_sheet("I-MR")
+    h, p = U2_IMR_CABECALHO, U2_IMR_PRIMEIRA
+    u = p + n - 1
+    ws.cell(1, 1, "Gráfico I-MR: um eixo por lote; limites calculados com todos os lotes").font = NEGRITO
+    ws.cell(2, 1, "Células vermelhas: pontos que dão sinal.")
+    resumo = [
+        ("Número de lotes, n", f"=COUNT(C{p}:C{u})", INT),
+        ("Soma dos diâmetros, Σ xᵢ (mm)", f"=SUM(C{p}:C{u})", MM),
+        ("Média, x̄ (mm)", "=B4/B3", MM4),
+        ("Número de amplitudes móveis", f"=COUNT(D{p}:D{u})", INT),
+        ("Soma das amplitudes móveis, Σ MRᵢ (mm)", f"=SUM(D{p}:D{u})", MM),
+        ("Amplitude móvel média, MR̄ (mm)", "=B7/B6", "0.00000"),
+        ("Desvio-padrão, σ̂ = MR̄ / d₂ (mm)", "=B8/K_D2MR", MM4),
+        ("LSC do gráfico I = x̄ + E₂·MR̄ (mm)", "=B5+K_E2*B8", MM4),
+        ("LIC do gráfico I = x̄ − E₂·MR̄ (mm)", "=B5-K_E2*B8", MM4),
+        ("LSC do gráfico MR = D₄·MR̄ (mm)", "=K_D4MR*B8", MM4),
+        ("LIC do gráfico MR = D₃·MR̄ (mm)", "=K_D3MR*B8", MM4),
+        ("Lotes além dos limites do gráfico I (regra 1)", f"=SUM(L{p}:L{u})", INT),
+        ("Amplitudes móveis além do LSC", f"=SUM(M{p}:M{u})", INT),
+    ]
+    for i, (rotulo, formula, fmt) in enumerate(resumo, start=3):
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    _cabecalho(ws, h, ["Lote", "Data", "Diâmetro (mm)", "MR (mm)", "LC I", "LIC I", "LSC I", "LC MR", "LIC MR",
+                       "LSC MR", "z", "Fora I (regra 1)", "Fora MR", "Regra 2", "Regra 3", "Regra 4",
+                       "Fora da especificação"])
+    ws.row_dimensions[h].height = 32
+    for i in range(p, u + 1):
+        d = i - p + 2
+        ws.cell(i, 1, f"=Dados!I{d}")
+        ws.cell(i, 2, f"=Dados!J{d}")
+        ws.cell(i, 3, f"=Dados!K{d}").number_format = MM
+        ws.cell(i, 5, "=$B$5").number_format = MM4
+        ws.cell(i, 6, "=$B$11").number_format = MM4
+        ws.cell(i, 7, "=$B$10").number_format = MM4
+        ws.cell(i, 11, f"=(C{i}-$B$5)/$B$9").number_format = Z
+        ws.cell(i, 12, f"=IF(OR(C{i}<F{i},C{i}>G{i}),1,0)").number_format = INT
+        for col, f in zip((14, 15, 16), _u2_regras_formulas("K", i, p)):
+            ws.cell(i, col, f).number_format = INT
+        ws.cell(i, 17, f"=IF(OR(C{i}<LIE,C{i}>LSE),1,0)").number_format = INT
+        if i > p:  # the first lot has no moving range
+            ws.cell(i, 4, f"=ABS(C{i}-C{i - 1})").number_format = MM
+            ws.cell(i, 8, "=$B$8").number_format = MM4
+            ws.cell(i, 9, "=$B$13").number_format = MM4
+            ws.cell(i, 10, "=$B$12").number_format = MM4
+            ws.cell(i, 13, f"=IF(OR(D{i}<I{i},D{i}>J{i}),1,0)").number_format = INT
+    _u2_marcar_sinais(ws, f"C{p}:C{u}", f"$L{p}=1")
+    _u2_marcar_sinais(ws, f"D{p}:D{u}", f"$M{p}=1")
+    _u2_marcar_sinais(ws, f"L{p}:Q{u}", f"L{p}=1")
+    ws.cell(u + 2, 1, ("MR do lote i = |xᵢ − xᵢ₋₁|: a amplitude móvel de um lote atípico aparece duas vezes (no lote e no seguinte)."
+                       " As regras 2 a 4 usam σ̂ = MR̄ / d₂."))
+    cats = Reference(ws, min_col=1, min_row=p, max_row=u)
+    for ancora, titulo, colunas, eixo in (
+        ("D2", "Gráfico I: diâmetro de cada lote", (3, 5, 6, 7), "Diâmetro (mm)"),
+        ("K2", "Gráfico MR: amplitude móvel", (4, 8, 9, 10), "Amplitude móvel (mm)"),
+    ):
+        chart = LineChart()
+        chart.title = titulo
+        chart.x_axis.title = "Lote"
+        chart.y_axis.title = eixo
+        chart.y_axis.number_format = MM
+        for col in colunas:
+            chart.add_data(Reference(ws, min_col=col, min_row=h, max_row=u), titles_from_data=True)
+        chart.set_categories(cats)
+        _u2_linha_grafico(chart, (("595959", None), ("C00000", "dash"), ("C00000", "dash")))
+        chart.height, chart.width = 7.5, 12.5
+        chart.legend.position = "b"
+        _sem_cantos(chart)
+        ws.add_chart(chart, ancora)
+    ws.freeze_panes = f"A{p}"
+    _larguras(ws, {"A": 46, "B": 12, **{c: 11 for c in "CDEFGHIJK"}, "L": 13, "M": 9, "N": 9, "O": 9, "P": 9, "Q": 14})
+
+
+def planilha_u2(sub: list[u2.Subgrupo] | None = None, ind: list[dict] | None = None) -> Workbook:
+    """Unit 2 workbook: data, X-bar/R chart with Phase I limits, I-MR chart, signal flags."""
+    sub = u2.carregar_subgrupos() if sub is None else sub
+    ind = u2.carregar_individuais() if ind is None else ind
+    wb = Workbook()
+    _u2_leia_me(wb, len(sub), len(ind))
+    _u2_parametros(wb, len(sub))
+    _u2_dados(wb, sub, ind)
+    _u2_xbarra_r(wb, len(sub))
+    _u2_imr(wb, len(ind))
+    return wb
+
+
+PLANILHAS = {U1_ARQUIVO: planilha_u1, U2_ARQUIVO: planilha_u2}
 
 
 def write_all(out_dir: Path = PLANILHAS_DIR) -> list[Path]:
