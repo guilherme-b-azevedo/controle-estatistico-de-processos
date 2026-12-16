@@ -1,47 +1,815 @@
 # Gráficos de controle para variáveis (X̄-R e I-MR) {#sec-graficos-variaveis}
 
-::: {.callout-warning}
-## Em construção
-Esta unidade ainda não foi publicada. Por enquanto, a página mostra a estrutura que ela vai seguir.
+```{python}
+import statistics
+from datetime import datetime
+
+import matplotlib.pyplot as plt
+
+from cep import datasets as D
+from cep import figuras as F
+from cep import u1, u2
+from cep.fmt import br, pct
+
+LIE, LSE, NOM = D.LSL_MM, D.USL_MM, D.NOMINAL_MM
+n = D.U2_SUBGROUP_SIZE
+
+# --- X-bar/R: 25 hourly subgroups of 5 shafts ---------------------------------
+sub = u2.carregar_subgrupos()
+K = len(sub)
+BASE = D.U2_SHIFT_FROM - 1  # Phase I uses the subgroups before the shift (18)
+xb = [s.media for s in sub]
+rr = [s.amplitude for s in sub]
+fase1 = u2.limites_xbar_r(sub[:BASE])
+todos = u2.limites_xbar_r(sub)
+fora1 = u2.fora(xb, fase1.lic, fase1.lsc)
+fora25 = u2.fora(xb, todos.lic, todos.lsc)
+foraR = u2.fora(rr, fase1.lic_r, fase1.lsc_r)
+regras1 = u2.regras(xb, fase1.centro, fase1.sigma_media)
+regras25 = u2.regras(xb, todos.centro, todos.sigma_media)
+assert fora1 == [19, 24, 25], "the text assumes subgroups 19, 24 and 25 above the Phase I UCL"
+assert fora25 == [24, 25], "the text assumes that limits from all 25 subgroups hide subgroup 19"
+assert foraR == [] and u2.fora(rr, todos.lic_r, todos.lsc_r) == []
+assert regras1 == {1: [19, 24, 25], 2: [24, 25], 3: [22, 23, 24, 25], 4: []}
+assert all(fase1.lic < xb[i] < fase1.lsc for i in (BASE + 1, BASE + 2, BASE + 3)), "subgroups 20-22 inside the limits"
+baixo25 = sorted(i for r in (2, 3) for i in regras25[r] if xb[i - 1] < todos.centro)
+assert baixo25 and all(i <= BASE for i in baixo25)
+s_base = u1.resumir([v for s in sub[:BASE] for v in s.valores]).desvio
+s_todos = u1.resumir([v for s in sub for v in s.valores]).desvio
+desloc = statistics.fmean(xb[BASE:]) - fase1.centro
+s19 = sub[BASE]  # subgroup 19, the first after the shift
+assert all(LIE <= v <= LSE for s in sub for v in s.valores), "the text says no shaft is out of spec"
+lse_em_sigmas = (LSE - fase1.centro) / fase1.sigma_media
+nat_inf, nat_sup = fase1.centro - 3 * fase1.sigma, fase1.centro + 3 * fase1.sigma
+k3 = u1.dentro_de_k_sigmas(3)
+arl_regra1 = 1 / (1 - k3)  # average number of points between false alarms, rule 1 only
+
+# --- I-MR: one shaft per lot, 30 lots ----------------------------------------
+ind = u2.carregar_individuais()
+x = [r["diametro_mm"] for r in ind]
+mr = u2.amplitudes_moveis(x)
+imr = u2.limites_imr(x)
+foraI = u2.fora(x, imr.lic, imr.lsc)
+foraMR = [i + 1 for i in u2.fora(mr, imr.lic_mr, imr.lsc_mr)]  # moving range i ends at lot i + 1
+regrasI = u2.regras(x, imr.media, imr.sigma)
+assert foraI == [D.U2_SPECIAL_LOT] and foraMR == [17, 18]
+assert regrasI == {1: [17], 2: [], 3: [28], 4: []}, "the text treats lot 28 (rule 3) as a false alarm"
+L17 = ind[D.U2_SPECIAL_LOT - 1]
+assert L17["diametro_mm"] > LSE
+parcela17 = (mr[15] + mr[16]) / sum(mr)  # share of the sum of moving ranges from the two with lot 17
+s30 = u1.resumir(x).desvio
+
+# --- questions ----------------------------------------------------------------
+q_s125 = fase1.centro + 3 * s_todos / n ** 0.5  # objective 2, distractor
+q_3s = fase1.centro + 3 * s_base  # objective 2, distractor
+ajuste = round(L17["diametro_mm"] - NOM, 3)  # self-study 3: Rafael's proposed offset change
+abaixo_ajuste = u1.fracao_abaixo(LIE, imr.media - ajuste, imr.sigma)
+
+DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+
+def quando(s):
+    """'2027-03-02 08:00' -> 'terça-feira, 02/03, às 8h'."""
+    t = datetime.strptime(s.data_hora, "%Y-%m-%d %H:%M")
+    return f"{DIAS[t.weekday()]}, {t:%d/%m}, às {t.hour}h"
+
+def data(r):
+    t = datetime.strptime(r["data"], "%Y-%m-%d")
+    return f"{t:%d/%m}"
+
+def mm(v, d=3):
+    return br(v, d)
+
+def lista(valores, d=3):
+    return "; ".join(mm(v, d) for v in valores)
+
+def nums(lst):
+    return ", ".join(str(i) for i in lst) if lst else "nenhum"
+
+# --- simulation: the Phase I limits stay fixed; the expected behaviour comes from cep.u2 ---
+SIM_SUBGRUPOS = 30  # subgroups drawn in each simulated run
+SIM_INICIO = 11  # default subgroup where the change starts
+sim_desloc = 1.0  # "Para explorar" 1: shift of one standard deviation of single shafts
+sim_disp = 2.0  # "Para explorar" 2: standard deviation doubled
+arl_desloc = u2.subgrupos_ate_sinal(u2.prob_xbar_fora(fase1, sim_desloc))
+p_x_disp, p_r_disp = u2.prob_xbar_fora(fase1, 0.0, sim_disp), u2.prob_r_fora(fase1, sim_disp)
+arl_x_disp, arl_r_disp = u2.subgrupos_ate_sinal(p_x_disp), u2.subgrupos_ate_sinal(p_r_disp)
+arl_x_calmo = u2.subgrupos_ate_sinal(u2.prob_xbar_fora(fase1))
+arl_r_calmo = u2.subgrupos_ate_sinal(u2.prob_r_fora(fase1))
+
+if "ojs_define" in globals():  # only defined when rendering HTML
+    ojs_define(u2_centro=fase1.centro, u2_lic=fase1.lic, u2_lsc=fase1.lsc, u2_lic_r=fase1.lic_r,
+               u2_lsc_r=fase1.lsc_r, u2_sigma=fase1.sigma, u2_sigma_media=fase1.sigma_media,
+               u2_n=n, sim_subgrupos=SIM_SUBGRUPOS, sim_inicio=SIM_INICIO)
+```
+
+::: {.callout-note appearance="simple"}
+**Carga horária estimada:** 4 horas (leitura, exemplos, simulação e questões). **Pré-requisito:** Unidade 1 (média, amplitude, desvio-padrão e distribuição normal).
 :::
 
 ## Objetivos de aprendizagem
 
-*Em breve.*
+Ao final desta unidade, você será capaz de:
+
+1. **explicar** que pergunta um gráfico de controle responde e **justificar** a formação de subgrupos racionais, distinguindo a variação dentro dos subgrupos da variação entre subgrupos;
+2. **construir** um gráfico X̄-R a partir de subgrupos de medições, calculando médias, amplitudes, linha central e limites de controle com as constantes $A_2$, $D_3$ e $D_4$, e **diferenciar** a Fase I (cálculo dos limites) da Fase II (monitoramento);
+3. **construir** um gráfico I-MR para medições individuais e **reconhecer** suas limitações;
+4. **interpretar** os sinais de um gráfico de controle (ponto além dos limites e três regras de sequência) e **decidir** entre investigar uma causa especial e não mexer no processo;
+5. **diferenciar** limites de controle de limites de especificação ao analisar os mesmos dados.
 
 ## Texto
 
-*Em breve.*
+### Do gráfico de sequência ao gráfico de controle
+
+Na Unidade 1, Marina mostrou que o turno B produzia eixos maiores e mais variáveis que o turno A. Para isso, usou um gráfico de sequência com os limites de especificação. Ela mesma, porém, deixou um aviso: aquelas linhas tracejadas eram a voz do cliente e não diziam se o processo estava estável.
+
+Rafael ficou com a pergunta na cabeça: "Então como eu sei, durante a produção, que alguma coisa mudou? Não dá para esperar a montadora reclamar de novo." A resposta é o **gráfico de controle**, criado por Walter Shewhart. Ele parece um gráfico de sequência, mas traz três linhas calculadas a partir dos próprios dados do processo:
+
+- a **linha central** (LC), que marca o centro habitual da estatística colocada no gráfico;
+- o **limite superior de controle** (LSC) e o **limite inferior de controle** (LIC), em geral a três desvios-padrão dessa estatística acima e abaixo da linha central.
+
+O gráfico de controle responde a uma pergunta: **o processo está estável, isto é, sujeito apenas a causas comuns?** Ele *não* responde se o processo atende à especificação. Essas são perguntas diferentes, e a última seção desta unidade volta a elas.
+
+A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quase todos os pontos ficam entre os limites. Se a estatística seguir aproximadamente a distribuição normal, a chance de um ponto cair além de ±3 desvios-padrão sem que nada tenha mudado é de cerca de `{python} pct(1 - k3, 2)`: em média, um alarme falso a cada `{python} br(arl_regra1, 0)` pontos. Um ponto fora dos limites é, portanto, um evento raro demais para ser atribuído ao acaso, e a explicação mais provável é uma causa especial. A escolha de três desvios-padrão, proposta por Shewhart, é um compromisso prático entre alarmes falsos e mudanças não detectadas (SHEWHART, 1931; MONTGOMERY, 2013).
+
+### Subgrupos racionais
+
+Depois da reclamação, Marina combinou uma rotina com a linha: **a cada hora, o operador separa cinco eixos produzidos em sequência no mesmo torno e mede o diâmetro de cada um.** Cada conjunto de cinco eixos é um **subgrupo**. Os dados desta unidade cobrem `{python} K` subgrupos, de `{python} quando(sub[0])` a `{python} quando(sub[-1])`.
+
+Por que cinco eixos *consecutivos*, e não cinco eixos espalhados ao longo da hora? Porque o gráfico separa a variação em dois componentes (@fig-u2-subgrupos):
+
+- a **variação dentro do subgrupo**: as diferenças entre eixos feitos com poucos segundos de intervalo, na mesma máquina, com a mesma pastilha e o mesmo operador. Ela representa só as causas comuns de curto prazo;
+- a **variação entre subgrupos**: as diferenças de um subgrupo para outro, ao longo das horas. É nela que aparecem as causas especiais, como uma troca de pastilha mal ajustada ou o aquecimento do torno.
+
+```{python}
+#| label: fig-u2-subgrupos
+#| fig-cap: "Diâmetro dos cinco eixos de cada subgrupo (pontos) e a média de cada subgrupo (traço), na ordem de coleta. A dispersão vertical dentro de cada hora é a variação dentro do subgrupo; o sobe e desce das médias é a variação entre subgrupos."
+#| fig-alt: "Gráfico com o número do subgrupo no eixo horizontal e o diâmetro no vertical. Para cada subgrupo há cinco pontos empilhados na vertical e um traço horizontal na média deles. Nos primeiros subgrupos, as médias oscilam em torno de um mesmo nível; nos últimos, as médias ficam mais altas."
+F.u2_subgrupos(); plt.show()
+```
+
+Um **subgrupo racional** é formado de modo que as causas especiais, se existirem, apareçam *entre* os subgrupos, e não *dentro* deles (MONTGOMERY, 2013, seção 5.3.4 [VERIFICAR]). Os limites de controle são calculados a partir da variação dentro dos subgrupos. Se o subgrupo misturar eixos de horas diferentes, ou de tornos diferentes, essa variação fica artificialmente grande, os limites se alargam e o gráfico perde a capacidade de detectar mudanças.
+
+::: {.callout-tip}
+## Quantos eixos por subgrupo, e com que frequência?
+Subgrupos de quatro ou cinco itens são os mais comuns: o suficiente para detectar mudanças moderadas na média e pequeno o bastante para que a amplitude seja uma boa medida da dispersão (NIST/SEMATECH, 2012, seção 6.3.2.1). A frequência depende de quanto tempo o processo pode ficar mudado sem que ninguém perceba. Na Usinagem Horizonte, um subgrupo por hora equivale a medir alguns eixos entre as centenas produzidos no período, o que cabe na rotina do operador.
+:::
+
+### O gráfico X̄-R passo a passo
+
+O **gráfico X̄-R** é, na verdade, um par de gráficos lidos juntos: o gráfico **X̄** acompanha a média de cada subgrupo (a posição do processo) e o gráfico **R** acompanha a amplitude de cada subgrupo (a dispersão). Sejam $m$ subgrupos de $n$ itens cada. A construção tem cinco passos.
+
+**Passo 1. Média e amplitude de cada subgrupo.** Para o subgrupo $i$, calcule $\bar{x}_i$ (a média dos $n$ valores) e $R_i = x_{\text{máx}} - x_{\text{mín}}$ (a amplitude, já vista na Unidade 1).
+
+**Passo 2. Linhas centrais.** A linha central do gráfico X̄ é a média das médias, $\bar{\bar{x}}$ (lê-se "x duas barras"). A do gráfico R é a amplitude média, $\bar{R}$:
+
+$$\begin{aligned}\bar{\bar{x}} &= \frac{1}{m}\sum_{i=1}^{m} \bar{x}_i \\ \bar{R} &= \frac{1}{m}\sum_{i=1}^{m} R_i\end{aligned}$$
+
+**Passo 3. Estimativa do desvio-padrão do processo.** O desvio-padrão dos eixos individuais, $\sigma$, é estimado pela amplitude média dividida por uma constante $d_2$, que depende de $n$:
+
+$$\hat{\sigma} = \frac{\bar{R}}{d_2}$$
+
+O "chapéu" em $\hat{\sigma}$ indica uma estimativa. A constante $d_2$ é o valor médio da amplitude de amostras de $n$ valores de uma distribuição normal com desvio-padrão 1; para $n$ = `{python} n`, $d_2$ = `{python} br(u2.D2, 3)`.
+
+**Passo 4. Limites do gráfico X̄.** A média de $n$ eixos varia menos que um eixo isolado: seu desvio-padrão é $\sigma/\sqrt{n}$. Os limites ficam, então, a $3\hat{\sigma}/\sqrt{n}$ da linha central. Como o fator $3/(d_2\sqrt{n})$ só depende de $n$, ele é tabelado com o nome de $A_2$:
+
+$$\begin{aligned}\text{LSC}_{\bar{x}} &= \bar{\bar{x}} + A_2\bar{R} \\ \text{LC}_{\bar{x}} &= \bar{\bar{x}} \\ \text{LIC}_{\bar{x}} &= \bar{\bar{x}} - A_2\bar{R}\end{aligned}$$
+
+**Passo 5. Limites do gráfico R.**
+
+$$\begin{aligned}\text{LSC}_R &= D_4\bar{R} \\ \text{LC}_R &= \bar{R} \\ \text{LIC}_R &= D_3\bar{R}\end{aligned}$$
+
+As constantes para subgrupos de `{python} n` itens estão na @tbl-u2-constantes.
+
+```{python}
+#| output: asis
+print("| Constante | Valor ($n$ = 5) | Onde entra |")
+print("|:-:|:-:|---|")
+print(f"| $A_2$ | {br(u2.A2, 3)} | limites do gráfico X̄ |")
+print(f"| $D_3$ | {br(u2.D3, 0)} | limite inferior do gráfico R |")
+print(f"| $D_4$ | {br(u2.D4, 3)} | limite superior do gráfico R |")
+print(f"| $d_2$ | {br(u2.D2, 3)} | estimativa de $\\sigma$ a partir de $\\bar{{R}}$ |")
+print()
+print(": Constantes para gráficos X̄-R com subgrupos de cinco itens (MONTGOMERY, 2013, apêndice VI [VERIFICAR]; NIST/SEMATECH, 2012, seção 6.3.2.1). {#tbl-u2-constantes}")
+```
+
+Com $n \le 6$, $D_3$ = 0: o limite inferior do gráfico R fica em zero, porque uma amplitude não pode ser negativa.
+
+::: {.callout-important}
+## Por que $\bar{R}/d_2$, e não o desvio-padrão de todos os eixos?
+A amplitude de cada subgrupo mede só a variação *dentro* dele, isto é, as causas comuns de curto prazo. O desvio-padrão calculado com todos os eixos juntos mistura essa variação com a variação *entre* subgrupos, inclusive a provocada por causas especiais. Limites calculados assim ficam largos demais justamente quando o processo muda. Nos `{python} BASE * n` eixos dos `{python} BASE` primeiros subgrupos, um período estável, as duas estimativas quase coincidem: $\bar{R}/d_2$ = `{python} mm(fase1.sigma, 4)` mm e $s$ = `{python} mm(s_base, 4)` mm. Com os `{python} K * n` eixos dos `{python} K` subgrupos, que incluem a mudança descrita adiante, $s$ sobe para `{python} mm(s_todos, 4)` mm.
+:::
+
+Marina calculou os limites com os `{python} BASE` primeiros subgrupos, coletados de `{python} quando(sub[0])` a `{python} quando(sub[BASE - 1])` (o cálculo completo está no Exemplo 1). O resultado:
+
+- gráfico X̄: LC = `{python} mm(fase1.centro, 4)` mm, LIC = `{python} mm(fase1.lic, 4)` mm e LSC = `{python} mm(fase1.lsc, 4)` mm;
+- gráfico R: LC = `{python} mm(fase1.rbar, 4)` mm, LIC = `{python} mm(fase1.lic_r, 0)` e LSC = `{python} mm(fase1.lsc_r, 4)` mm.
+
+Depois, continuou marcando os subgrupos seguintes com esses mesmos limites (@fig-u2-xbar-r).
+
+```{python}
+#| label: fig-u2-xbar-r
+#| fig-cap: "Gráfico X̄-R dos 25 subgrupos, com limites calculados a partir dos 18 primeiros (Fase I). A área sombreada marca o monitoramento com os limites já fixados (Fase II). Os pontos além do LSC do gráfico X̄ estão circulados."
+#| fig-alt: "Dois gráficos empilhados com o número do subgrupo no eixo horizontal. No de cima, o gráfico das médias, os pontos oscilam em torno da linha central até o subgrupo 18; a partir do 19, numa área sombreada, todos ficam acima da linha central, e três deles, circulados, passam do limite superior de controle. No de baixo, o gráfico das amplitudes, todos os pontos ficam entre zero e o limite superior, sem padrão."
+F.u2_xbar_r(); plt.show()
+```
+
+Leia sempre os dois gráficos, e comece pelo R: se a dispersão não estiver estável, $\bar{R}$ não é confiável e os limites do gráfico X̄ também não. Aqui, todas as amplitudes ficam abaixo do LSC do gráfico R e oscilam sem padrão: a dispersão dentro dos subgrupos não mudou. O gráfico X̄ conta outra história. Até o subgrupo `{python} BASE`, as médias oscilam em torno da linha central; a partir do subgrupo `{python} s19.numero` (`{python} quando(s19)`), todas ficam acima dela, e os subgrupos `{python} fora1[0]`, `{python} fora1[1]` e `{python} fora1[2]` passam do LSC. **A posição do processo mudou; a dispersão, não.**
+
+### Fase I e Fase II
+
+O uso de um gráfico de controle tem duas fases (MONTGOMERY, 2013, seção 5.3.7 [VERIFICAR]). Na **Fase I**, analisa-se um conjunto de dados já coletados para verificar se o processo estava estável e, se estava, calcular os limites. Na **Fase II**, esses limites ficam fixos e cada novo subgrupo é comparado com eles, para detectar mudanças o quanto antes. Os limites só fazem sentido se o período da Fase I for livre de causas especiais. Em geral, recomenda-se usar de 20 a 25 subgrupos na Fase I (MONTGOMERY, 2013 [VERIFICAR]); Marina começou com `{python} BASE` para não atrasar o monitoramento e combinou com Rafael de revisar os limites quando tivesse mais dados de um período estável.
+
+O que teria acontecido se ela calculasse os limites com todos os `{python} K` subgrupos, incluindo os que vieram depois da mudança? A @tbl-u2-fases compara as duas escolhas.
+
+```{python}
+#| output: asis
+print("| Subgrupos usados nos limites | LC (mm) | LIC (mm) | LSC (mm) | Subgrupos além dos limites do gráfico X̄ |")
+print("|---|:-:|:-:|:-:|:-:|")
+print(f"| 1 a {BASE} (antes da mudança) | {mm(fase1.centro, 4)} | {mm(fase1.lic, 4)} | {mm(fase1.lsc, 4)} | {nums(fora1)} |")
+print(f"| 1 a {K} (todos) | {mm(todos.centro, 4)} | {mm(todos.lic, 4)} | {mm(todos.lsc, 4)} | {nums(fora25)} |")
+print()
+print(": Limites do gráfico X̄ calculados com os subgrupos anteriores à mudança e com todos os subgrupos. {#tbl-u2-fases}")
+```
+
+Com os `{python} K` subgrupos, a linha central sobe, porque passa a incluir os subgrupos deslocados, e o subgrupo `{python} s19.numero` deixa de dar sinal. Pior: vários subgrupos anteriores à mudança passam a parecer "baixos", e as regras de sequência apresentadas adiante acusam sinais em subgrupos onde nada aconteceu (`{python} nums(baixo25)`). Limites calculados com dados contaminados por uma causa especial escondem essa causa e criam alarmes falsos.
+
+### Medições individuais: o gráfico I-MR
+
+Nem sempre é possível formar subgrupos. A Usinagem Horizonte também fabrica uma **versão especial do eixo**, em lotes pequenos, um lote por dia. Cada lote leva horas de *setup*, e as condições mudam de um lote para outro: medir cinco eixos do mesmo lote mostraria só a variação dentro do lote, e não a variação que interessa, de lote para lote. Por isso, Marina mede **um eixo por lote**. Os dados cobrem `{python} len(ind)` lotes, de `{python} data(ind[0])` a `{python} data(ind[-1])`.
+
+Com subgrupos de um item, não há amplitude dentro do subgrupo. A saída é usar a **amplitude móvel** de duas medições consecutivas:
+
+$$MR_i = |x_i - x_{i-1}|, \qquad i = 2, 3, \ldots, m$$
+
+Com $m$ medições, há $m - 1$ amplitudes móveis. O **gráfico I-MR** também é um par: o gráfico **I** (de *individuals*, valores individuais) mostra cada medição, e o gráfico **MR** (de *moving range*, amplitude móvel) mostra as amplitudes móveis. Cada amplitude móvel funciona como a amplitude de um subgrupo de dois itens; por isso, entram as constantes de $n$ = 2: $d_2$ = `{python} br(u2.D2_MR, 3)` e $D_4$ = `{python} br(u2.D4_MR, 3)` (NIST/SEMATECH, 2012, seções 6.3.2.1 e 6.3.2.2; MONTGOMERY, 2013, seção 6.4 [VERIFICAR]).
+
+$$\hat{\sigma} = \frac{\overline{MR}}{d_2} = \frac{\overline{MR}}{1{,}128}$$
+
+$$\begin{aligned}\text{LSC}_I &= \bar{x} + 3\frac{\overline{MR}}{1{,}128} \approx \bar{x} + 2{,}66\,\overline{MR} \\ \text{LC}_I &= \bar{x} \\ \text{LIC}_I &\approx \bar{x} - 2{,}66\,\overline{MR}\end{aligned}$$
+
+$$\begin{aligned}\text{LSC}_{MR} &= 3{,}267\,\overline{MR} \\ \text{LC}_{MR} &= \overline{MR} \\ \text{LIC}_{MR} &= 0\end{aligned}$$
+
+O fator `{python} br(u2.E2, 2)` é apenas $3/d_2$ arredondado. Repare que, no gráfico I, não há divisão por $\sqrt{n}$: cada ponto é um eixo, e os limites ficam a três desvios-padrão dos *valores individuais*. A @fig-u2-imr mostra o resultado (cálculo no Exemplo 2).
+
+```{python}
+#| label: fig-u2-imr
+#| fig-cap: "Gráfico I-MR do diâmetro de um eixo por lote, em 30 lotes da versão especial. O lote 17 passa do LSC do gráfico I; no gráfico MR, as duas amplitudes móveis que envolvem o lote 17 passam do LSC."
+#| fig-alt: "Dois gráficos empilhados com o número do lote no eixo horizontal. No de cima, os diâmetros oscilam em torno da linha central, exceto o lote 17, circulado, bem acima do limite superior de controle. No de baixo, as amplitudes móveis ficam baixas, exceto duas seguidas, nos lotes 17 e 18, que passam do limite superior."
+F.u2_imr(); plt.show()
+```
+
+O lote `{python} L17["lote"]`, com `{python} mm(L17["diametro_mm"])` mm, é o único além dos limites do gráfico I (LIC = `{python} mm(imr.lic, 4)` mm, LSC = `{python} mm(imr.lsc, 4)` mm). No gráfico MR, aparecem *dois* pontos acima do LSC, nos lotes `{python} foraMR[0]` e `{python} foraMR[1]`, mas eles não indicam duas causas especiais: o lote `{python} L17["lote"]` entra nas duas amplitudes móveis, a que o compara com o lote anterior e a que o compara com o seguinte.
+
+Por isso, o gráfico MR acrescenta pouco ao gráfico I e deve ser lido com cuidado. As amplitudes móveis vizinhas compartilham uma medição e não são independentes, e um único valor atípico produz dois sinais seguidos. Além disso, esse valor infla $\overline{MR}$: só as duas amplitudes móveis que envolvem o lote `{python} L17["lote"]` respondem por `{python} pct(parcela17, 0)` da soma de todas as amplitudes móveis, o que alarga os limites. Na Fase I, depois de identificar e eliminar a causa, o ponto é retirado e os limites são recalculados.
+
+::: {.callout-note}
+## Dois cuidados com o gráfico I
+**Normalidade.** A média de cinco eixos tende a seguir a distribuição normal mesmo quando os eixos individuais não seguem; o valor individual, não. Se a distribuição do diâmetro for assimétrica, o gráfico I dará mais alarmes falsos de um lado do que o esperado. Olhe o histograma antes de confiar nos limites (MONTGOMERY, 2013, seção 6.4 [VERIFICAR]). **Autocorrelação.** Se cada medição depender da anterior, como acontece quando a temperatura do torno ou o desgaste da ferramenta mudam devagar, as amplitudes móveis ficam pequenas, $\hat{\sigma}$ é subestimado e os limites ficam estreitos demais, com alarmes falsos em série (MONTGOMERY, 2013 [VERIFICAR]).
+:::
+
+### Lendo os gráficos: quando o processo dá sinal
+
+O sinal mais forte é o que já usamos: **um ponto além de um dos limites de controle**. É a regra 1, e a única que se aplica a todos os gráficos desta unidade. Ela tem uma limitação. Depois do subgrupo `{python} s19.numero`, a média do processo ficou cerca de `{python} mm(desloc, 3)` mm acima da linha central, e mesmo assim os subgrupos `{python} s19.numero + 1` a `{python} s19.numero + 3` ficaram dentro dos limites. Uma mudança moderada na média pode levar vários subgrupos para produzir um ponto fora.
+
+Para detectar mudanças assim mais cedo, usam-se **regras de sequência**, que procuram padrões improváveis sob causas comuns. As mais conhecidas são as da Western Electric (NIST/SEMATECH, 2012, seção 6.3.2; MONTGOMERY, 2013, seção 5.3.6). Além da regra 1, há um sinal quando:
+
+2. **dois de três** pontos consecutivos ficam além de 2 desvios-padrão da linha central, do mesmo lado;
+3. **quatro de cinco** pontos consecutivos ficam além de 1 desvio-padrão da linha central, do mesmo lado;
+4. **oito** pontos consecutivos ficam do mesmo lado da linha central.
+
+Aqui, "desvio-padrão" é o da estatística marcada no gráfico. No gráfico X̄, é $\hat{\sigma}/\sqrt{n} = A_2\bar{R}/3$ = `{python} mm(fase1.sigma_media, 4)` mm; as linhas de 1 e 2 desvios-padrão dividem em três faixas iguais o espaço entre a linha central e cada limite. Neste curso, o sinal é marcado no ponto que completa o padrão, e esse ponto precisa estar, ele próprio, além da linha correspondente. As regras 2 a 4 são aplicadas só aos gráficos X̄ e I.
+
+```{python}
+#| label: fig-u2-regras
+#| fig-cap: "Gráfico X̄ com as linhas de 1 e 2 desvios-padrão da média (Fase I). Os números indicam a regra que dá sinal em cada subgrupo a partir do 19."
+#| fig-alt: "Gráfico das médias dos subgrupos com a linha central, os limites de controle e linhas pontilhadas a um e a dois desvios-padrão de cada lado. Até o subgrupo 18, as médias ficam em geral perto da linha central. Do 19 em diante, todas ficam acima da linha de um desvio-padrão, e há rótulos com o número da regra que dispara em cada ponto."
+F.u2_regras(); plt.show()
+```
+
+Nos dados da Usinagem Horizonte, com os limites da Fase I (@fig-u2-regras):
+
+- a regra 1 dá sinal nos subgrupos `{python} nums(regras1[1])`;
+- a regra 3 dá sinal no subgrupo `{python} regras1[3][0]`: dos cinco subgrupos de `{python} regras1[3][0] - 4` a `{python} regras1[3][0]`, quatro têm média a mais de 1 desvio-padrão acima da linha central. Mesmo que Marina não tivesse visto o subgrupo `{python} s19.numero`, essa regra mostraria, ainda dentro dos limites, que a média não voltou ao lugar;
+- a regra 2 dá sinal nos subgrupos `{python} nums(regras1[2])`, junto com a regra 1;
+- a regra 4 não dá sinal: há só `{python} K - BASE` subgrupos depois da mudança, um a menos do que ela exige.
+
+No gráfico I, a regra 1 aponta o lote `{python} L17["lote"]`, e a regra 3 dá sinal no lote `{python} regrasI[3][0]`: quatro dos lotes de `{python} regrasI[3][0] - 4` a `{python} regrasI[3][0]` ficaram abaixo de 1 desvio-padrão da linha central.
+
+::: {.callout-warning}
+## Mais regras, mais alarmes falsos
+Cada regra acrescentada aumenta a chance de detectar uma mudança, mas também a de acusar uma mudança que não houve. Com um processo estável e normal, a regra 1 sozinha dá, em média, um alarme falso a cada `{python} br(arl_regra1, 0)` pontos; com as quatro regras, o intervalo cai para cerca de `{python} br(u2.ALARME_WECO, 0)` pontos (NIST/SEMATECH, 2012, seção 6.3.2). É por isso que há quem use as regras 2 a 4 como alerta para observar o processo de perto, e não como ordem para parar a linha. Escolha as regras antes de olhar os dados, e não depois.
+:::
+
+### O que fazer quando o gráfico dá sinal
+
+Um sinal no gráfico é um pedido de investigação, e não uma ordem para ajustar a máquina. A primeira pergunta é sempre: **o que mudou?** Ajude a resposta com o diário de bordo da máquina, o registro de trocas de ferramenta, os lotes de matéria-prima e o diagrama de causa e efeito da Unidade 1.
+
+Foi o que Marina fez com o subgrupo `{python} s19.numero`. O diário de bordo mostrava uma troca de pastilha pouco antes da coleta. Depois da troca, o operador mediu um único eixo, achou-o um pouco abaixo do nominal e somou uma correção ao *offset* da ferramenta. Um eixo isolado, porém, carrega a variação por causas comuns: a correção, feita com base nele, deslocou todo o processo para cima. É o **ajuste excessivo** da Unidade 1, agora visível no gráfico. A ação foi dupla: corrigir o *offset* com base na média de vários eixos e mudar o procedimento de troca de pastilha para que a correção use, no mínimo, um subgrupo completo.
+
+No lote `{python} L17["lote"]` da versão especial, a investigação encontrou um *setup* feito por um operador substituto, que carregou a correção de ferramenta de outro produto. Como esse eixo também estava acima do LSE, houve duas ações: sobre o **produto** (separar o lote e inspecionar todos os eixos) e sobre o **processo** (bloquear, no programa do torno, a carga de correções de outros produtos).
+
+E o lote `{python} regrasI[3][0]`? Marina conferiu o diário de bordo, a matéria-prima e o instrumento, e não encontrou nada. Registrou a investigação e não mexeu no processo. Esse é o preço das regras complementares: de vez em quando, um sinal não tem causa. Ajustar o torno para "corrigir" um alarme falso seria, de novo, reagir a causas comuns.
+
+::: {.callout-important}
+## Regra de ouro
+Ponto dentro dos limites e sem padrão: **não mexa no processo**, mesmo que um valor pareça alto ou baixo. Sinal no gráfico: **procure a causa especial antes de ajustar**. Se encontrar, elimine-a e registre o que fez; se não encontrar, registre a investigação e continue observando.
+:::
+
+### Limites de controle não são limites de especificação
+
+Os limites de controle vêm do processo: são calculados com os dados e dizem o que o processo faz quando está estável. Os limites de especificação vêm do cliente: estão no desenho e dizem o que a peça precisa ter. Um processo pode estar sob controle e produzir peças fora da especificação, como o turno B da Unidade 1, ou estar fora de controle com todas as peças dentro da especificação, como no subgrupo `{python} s19.numero`. O Exemplo 3 compara as duas faixas nos mesmos eixos.
+
+::: {.callout-warning}
+## Nunca desenhe os limites de especificação no gráfico X̄
+O gráfico X̄ mostra médias de `{python} n` eixos, que variam bem menos que os eixos isolados. Comparar médias com os limites de especificação, que valem para cada eixo, é comparar coisas diferentes. Na Usinagem Horizonte, o LSE fica a cerca de `{python} br(lse_em_sigmas, 1)` desvios-padrão das médias acima da linha central. Para que a média de um subgrupo chegasse lá, o centro do processo teria de subir até perto do próprio LSE, e aí cerca de metade dos eixos já estaria fora da especificação.
+:::
 
 ## Exemplos resolvidos
 
-*Em breve.*
+### Exemplo 1: gráfico X̄-R à mão
+
+**Enunciado.** Com os `{python} BASE` primeiros subgrupos (Fase I), calcule os limites dos gráficos X̄ e R. Faça à mão os três primeiros subgrupos e use a @tbl-u2-exemplo1 para os demais.
+
+**Solução.**
+
+*Passo 1, três primeiros subgrupos.*
+
+```{python}
+#| output: asis
+for s in sub[:3]:
+    print(f"- Subgrupo {s.numero}: {lista(s.valores)} mm. Soma = {mm(sum(s.valores))} mm; "
+          f"$\\bar{{x}}_{s.numero}$ = {mm(sum(s.valores))} / 5 = {mm(s.media, 4)} mm; "
+          f"$R_{s.numero}$ = {mm(max(s.valores))} $-$ {mm(min(s.valores))} = {mm(s.amplitude)} mm.")
+```
+
+*Passo 1, todos os subgrupos da Fase I.* A @tbl-u2-exemplo1 reúne as médias e as amplitudes, calculadas da mesma forma.
+
+```{python}
+#| output: asis
+t = ["| Subgrupo | Data e hora | $\\bar{x}_i$ (mm) | $R_i$ (mm) |", "|:-:|:-:|:-:|:-:|"]
+for s in sub[:BASE]:
+    d = datetime.strptime(s.data_hora, "%Y-%m-%d %H:%M")
+    t.append(f"| {s.numero} | {d:%d/%m} {d.hour}h | {mm(s.media, 4)} | {mm(s.amplitude)} |")
+t.append(f"| **Soma** | | **{mm(fase1.soma_medias, 4)}** | **{mm(fase1.soma_amplitudes)}** |")
+print("\n".join(t))
+print()
+print(": Média e amplitude de cada subgrupo da Fase I. {#tbl-u2-exemplo1}")
+```
+
+*Passo 2, linhas centrais.* $\bar{\bar{x}}$ = `{python} mm(fase1.soma_medias, 4)` / `{python} BASE` = `{python} mm(fase1.centro, 4)` mm e $\bar{R}$ = `{python} mm(fase1.soma_amplitudes)` / `{python} BASE` $\approx$ `{python} mm(fase1.rbar, 5)` mm.
+
+*Passo 3, desvio-padrão do processo.* $\hat{\sigma}$ = `{python} mm(fase1.rbar, 5)` / `{python} br(u2.D2, 3)` $\approx$ `{python} mm(fase1.sigma, 4)` mm.
+
+*Passo 4, gráfico X̄.* $A_2\bar{R}$ = `{python} br(u2.A2, 3)` × `{python} mm(fase1.rbar, 5)` $\approx$ `{python} mm(fase1.lsc - fase1.centro, 4)` mm. Então LSC = `{python} mm(fase1.centro, 4)` + `{python} mm(fase1.lsc - fase1.centro, 4)` = `{python} mm(fase1.lsc, 4)` mm e LIC = `{python} mm(fase1.centro, 4)` $-$ `{python} mm(fase1.lsc - fase1.centro, 4)` = `{python} mm(fase1.lic, 4)` mm.
+
+*Passo 5, gráfico R.* LSC = `{python} br(u2.D4, 3)` × `{python} mm(fase1.rbar, 5)` $\approx$ `{python} mm(fase1.lsc_r, 4)` mm; LIC = `{python} br(u2.D3, 0)` × $\bar{R}$ = 0.
+
+**Interpretação.** Nenhuma amplitude da @tbl-u2-exemplo1 passa de `{python} mm(fase1.lsc_r, 4)` mm, e nenhuma média sai da faixa de `{python} mm(fase1.lic, 4)` mm a `{python} mm(fase1.lsc, 4)` mm: o período da Fase I é estável, e os limites podem ser usados para monitorar a produção. Na Fase II, o subgrupo `{python} s19.numero` tem média `{python} mm(s19.media, 4)` mm, acima do LSC. Repare na diferença de escala: a faixa entre os limites do gráfico X̄ tem `{python} mm(fase1.lsc - fase1.lic, 4)` mm de largura, menos de um terço da faixa de especificação (`{python} mm(LSE - LIE)` mm).
+
+### Exemplo 2: gráfico I-MR à mão
+
+**Enunciado.** Os seis primeiros lotes da versão especial mediram `{python} lista(x[:6])` mm. Calcule as amplitudes móveis desses lotes. Depois, com a soma dos `{python} len(x)` diâmetros e das `{python} len(mr)` amplitudes móveis, calcule os limites dos gráficos I e MR e verifique o lote `{python} L17["lote"]`.
+
+**Solução.**
+
+*Amplitudes móveis.* O primeiro lote não tem amplitude móvel. Para os seguintes:
+
+```{python}
+#| output: asis
+for i in range(1, 6):
+    print(f"- $MR_{i + 1}$ = |{mm(x[i])} $-$ {mm(x[i - 1])}| = {mm(mr[i - 1])} mm")
+```
+
+*Linhas centrais.* A soma dos `{python} len(x)` diâmetros é `{python} mm(imr.soma)` mm, e a das `{python} len(mr)` amplitudes móveis, `{python} mm(imr.soma_mr)` mm. Então $\bar{x}$ = `{python} mm(imr.soma)` / `{python} len(x)` = `{python} mm(imr.media, 4)` mm e $\overline{MR}$ = `{python} mm(imr.soma_mr)` / `{python} len(mr)` $\approx$ `{python} mm(imr.mrbar, 5)` mm.
+
+*Gráfico I.* $\hat{\sigma}$ = `{python} mm(imr.mrbar, 5)` / `{python} br(u2.D2_MR, 3)` $\approx$ `{python} mm(imr.sigma, 4)` mm. LSC = `{python} mm(imr.media, 4)` + `{python} br(u2.E2, 2)` × `{python} mm(imr.mrbar, 5)` $\approx$ `{python} mm(imr.lsc, 4)` mm; LIC = `{python} mm(imr.media, 4)` $-$ `{python} br(u2.E2, 2)` × `{python} mm(imr.mrbar, 5)` $\approx$ `{python} mm(imr.lic, 4)` mm.
+
+*Gráfico MR.* LSC = `{python} br(u2.D4_MR, 3)` × `{python} mm(imr.mrbar, 5)` $\approx$ `{python} mm(imr.lsc_mr, 4)` mm; LIC = 0.
+
+*Lote `{python} L17["lote"]`.* O diâmetro, `{python} mm(L17["diametro_mm"])` mm, passa do LSC do gráfico I. As amplitudes móveis que o envolvem são $MR_{17}$ = |`{python} mm(x[16])` $-$ `{python} mm(x[15])`| = `{python} mm(mr[15])` mm e $MR_{18}$ = |`{python} mm(x[17])` $-$ `{python} mm(x[16])`| = `{python} mm(mr[16])` mm, ambas acima do LSC do gráfico MR.
+
+**Interpretação.** O lote `{python} L17["lote"]` é uma causa especial; os dois sinais do gráfico MR são consequência desse único lote, e o lote `{python} L17["lote"] + 1` (`{python} mm(x[17])` mm) já volta ao padrão. Se Marina tivesse estimado o desvio-padrão com todos os `{python} len(x)` diâmetros, obteria $s$ = `{python} mm(s30, 4)` mm, bem maior que $\hat{\sigma}$, porque o lote `{python} L17["lote"]` pesa muito no desvio-padrão; com limites assim, o gráfico perderia sensibilidade.
+
+### Exemplo 3: limites de controle e especificação nos mesmos eixos
+
+**Enunciado.** Para os eixos dos subgrupos da Fase I, compare três faixas: os limites do gráfico X̄, a variação natural dos eixos individuais ($\bar{\bar{x}} \pm 3\hat{\sigma}$) e a especificação. Depois, classifique o subgrupo `{python} s19.numero` e o lote `{python} L17["lote"]` quanto ao controle e à especificação.
+
+**Solução.** A @fig-u2-especificacao e a @tbl-u2-faixas mostram as três faixas.
+
+```{python}
+#| label: fig-u2-especificacao
+#| fig-cap: "Os eixos dos 25 subgrupos (pontos cinza), as médias dos subgrupos (pontos azuis), os limites de controle do gráfico X̄ (linhas contínuas) e os limites de especificação (linhas tracejadas). A especificação vale para cada eixo; os limites de controle, para as médias."
+#| fig-alt: "Gráfico com o número do subgrupo no eixo horizontal e o diâmetro no vertical. Os eixos individuais formam uma nuvem cinza larga; as médias, em azul, formam uma linha estreita no meio dela. Os limites de controle, contínuos, ficam próximos das médias. Os limites de especificação, tracejados, ficam bem mais afastados, e todos os eixos estão entre eles."
+F.u2_especificacao(); plt.show()
+```
+
+```{python}
+#| output: asis
+print("| Faixa | De (mm) | Até (mm) | Vale para | Vem de |")
+print("|---|:-:|:-:|---|---|")
+print(f"| Limites de controle do gráfico X̄ | {mm(fase1.lic, 4)} | {mm(fase1.lsc, 4)} | médias de {n} eixos | dados do processo |")
+print(f"| Variação natural dos eixos ($\\bar{{\\bar{{x}}}} \\pm 3\\hat{{\\sigma}}$) | {mm(nat_inf, 4)} | {mm(nat_sup, 4)} | eixos individuais | dados do processo |")
+print(f"| Especificação | {mm(LIE)} | {mm(LSE)} | eixos individuais | desenho do cliente |")
+print()
+print(": Três faixas para os mesmos eixos. {#tbl-u2-faixas}")
+```
+
+- **Subgrupo `{python} s19.numero`:** média `{python} mm(s19.media, 4)` mm, acima do LSC (`{python} mm(fase1.lsc, 4)` mm): **fora de controle**. Seus eixos mediram `{python} lista(s19.valores)` mm, todos abaixo do LSE: **dentro da especificação**. O processo mudou, e a mudança precisa ser investigada, mas nenhum eixo medido precisa ser separado.
+- **Lote `{python} L17["lote"]`:** `{python} mm(L17["diametro_mm"])` mm, acima do LSC do gráfico I (`{python} mm(imr.lsc, 4)` mm) *e* do LSE (`{python} mm(LSE)` mm): **fora de controle e fora da especificação**. É preciso agir no processo e no produto.
+
+**Interpretação.** A variação natural dos eixos cabe na especificação, com folga, enquanto o processo está estável. O gráfico de controle detecta o deslocamento quando ele ainda não produziu eixos fora da especificação, e é exatamente para isso que ele serve. Se Rafael usasse o LSE no lugar do LSC no gráfico X̄, o sinal do subgrupo `{python} s19.numero` não apareceria.
 
 ## Simulação {#u2-simulacao}
 
-*Em breve.*
+::: {.content-visible when-format="html"}
+Mova a média do processo a partir de um subgrupo e veja quantos subgrupos o gráfico X̄-R leva para dar o primeiro sinal. A simulação sorteia `{python} SIM_SUBGRUPOS` subgrupos de `{python} n` eixos, como os da Usinagem Horizonte, e os marca em um gráfico X̄-R com os **limites da Fase I** da unidade (`{python} mm(fase1.lic, 4)` mm a `{python} mm(fase1.lsc, 4)` mm no gráfico X̄; LSC de `{python} mm(fase1.lsc_r, 4)` mm no gráfico R). Antes do subgrupo escolhido, o processo é o da Fase I, com média `{python} mm(fase1.centro, 4)` mm e desvio-padrão $\hat{\sigma}$ = `{python} mm(fase1.sigma, 4)` mm. A partir dele, a média e o desvio-padrão mudam como você definir. Os controles de deslocamento e de dispersão usam $\hat{\sigma}$ como unidade, e a faixa cinza marca os subgrupos depois da mudança. Ao mover um controle, os mesmos números sorteados são reaproveitados, e só o botão sorteia uma nova amostra.
+
+```{ojs}
+//| echo: false
+// u2_* values (Phase I limits, in mm) and sim_* values come from the Python setup cell via ojs_define.
+fmt = (x, casas) => x.toLocaleString("pt-BR", {minimumFractionDigits: casas, maximumFractionDigits: casas})
+viewof inicio = Inputs.range([2, sim_subgrupos - 5], {value: sim_inicio, step: 1, label: "A mudança começa no subgrupo"})
+viewof desloc = Inputs.range([-3, 3], {value: 1, step: 0.25, label: "Deslocamento da média (em σ̂)"})
+viewof dispersao = Inputs.range([0.5, 3], {value: 1, step: 0.1, label: "Dispersão (× σ̂)"})
+viewof regras_extras = Inputs.toggle({label: "Usar também as regras 2 a 4 (gráfico X̄)", value: false})
+viewof semente = Inputs.button("Sortear outra amostra", {value: 7, reduce: v => v + 1})
+```
+
+```{ojs}
+//| echo: false
+// pure-js: the next four cells hold the logic that tests/test_u2_simulacao.py runs in Node and
+// compares with cep.u2 (run rules, normal CDF, expected behaviour of the charts).
+regrasWE = (valores, centro, sigma) => {
+  const z = valores.map(v => (v - centro) / sigma);
+  const out = {1: [], 2: [], 3: [], 4: []};
+  for (let i = 0; i < z.length; i++) {
+    for (const lado of [1, -1]) {
+      const zi = lado * z[i];
+      const janela = k => z.slice(Math.max(0, i - k + 1), i + 1).map(v => lado * v);
+      const conta = (k, corte) => janela(k).filter(v => v > corte).length;
+      if (zi > 3) out[1].push(i + 1);
+      if (zi > 2 && janela(3).length === 3 && conta(3, 2) >= 2) out[2].push(i + 1);
+      if (zi > 1 && janela(5).length === 5 && conta(5, 1) >= 4) out[3].push(i + 1);
+      if (janela(8).length === 8 && conta(8, 0) === 8) out[4].push(i + 1);
+    }
+  }
+  return out;
+}
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+Phi = z => {
+  // Normal CDF from the Abramowitz-Stegun 7.1.26 approximation of erf (error below 1.5e-7).
+  const x = z / Math.SQRT2, s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+  return 0.5 * (1 + s * y);
+}
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+probAcimaAmplitude = (w, n = 5, passos = 800) => {
+  // P(W > w), W = range of n standard normal values; trapezoidal rule on [-8, 8].
+  if (w <= 0) return 1;
+  const a = -8, h = 16 / passos;
+  let soma = 0;
+  for (let j = 0; j <= passos; j++) {
+    const x = a + j * h;
+    const f = Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI) * Math.pow(Phi(x + w) - Phi(x), n - 1);
+    soma += f * (j === 0 || j === passos ? 0.5 : 1);
+  }
+  return Math.max(0, 1 - n * soma * h);
+}
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+probFora = (lim, n, deslocamento, dispersao) => {
+  // Probability that a subgroup mean (xbar) or range (r) falls beyond the limits.
+  const media = lim.centro + deslocamento * lim.sigma;
+  const desvio = dispersao * lim.sigma / Math.sqrt(n);
+  return {
+    xbar: Phi((lim.lic - media) / desvio) + 1 - Phi((lim.lsc - media) / desvio),
+    r: probAcimaAmplitude(lim.lsc_r / (dispersao * lim.sigma), n)
+  };
+}
+```
+
+```{ojs}
+//| echo: false
+lim = ({centro: u2_centro, lic: u2_lic, lsc: u2_lsc, lic_r: u2_lic_r, lsc_r: u2_lsc_r,
+        sigma: u2_sigma, sm: u2_sigma_media})
+// The standard normal draws depend only on the seed, so moving a slider reshapes the same sample.
+zmat = {
+  const sortear = d3.randomNormal.source(d3.randomLcg(semente))(0, 1);
+  return Array.from({length: sim_subgrupos}, () => Array.from({length: u2_n}, sortear));
+}
+subgrupos = zmat.map((zs, i) => {
+  const k = i + 1, depois = k >= inicio;
+  const media = lim.centro + (depois ? desloc * lim.sigma : 0);
+  const desvio = lim.sigma * (depois ? dispersao : 1);
+  const valores = zs.map(z => Math.round((media + desvio * z) * 1000) / 1000);
+  return {k, depois, xb: d3.mean(valores), r: d3.max(valores) - d3.min(valores)};
+})
+regras = regrasWE(subgrupos.map(s => s.xb), lim.centro, lim.sm)
+foraX = subgrupos.filter(s => s.xb > lim.lsc || s.xb < lim.lic).map(s => s.k)
+foraR = subgrupos.filter(s => s.r > lim.lsc_r).map(s => s.k)
+// Points that signal on the X-bar chart: rule 1 alone, or any of the four rules.
+sinaisX = regras_extras ? [...new Set([1, 2, 3, 4].flatMap(r => regras[r]))].sort((a, b) => a - b) : foraX
+// Rules that signal at subgroup k, for the labels.
+regrasEm = k => regras_extras ? [1, 2, 3, 4].filter(r => regras[r].includes(k)) : [1]
+md`A partir do subgrupo ${inicio}, a média do processo vai de ${fmt(lim.centro, 4)} mm para **${fmt(lim.centro + desloc * lim.sigma, 4)} mm** (deslocamento de ${fmt(desloc * lim.sigma, 4)} mm) e o desvio-padrão dos eixos, de ${fmt(lim.sigma, 4)} mm para **${fmt(dispersao * lim.sigma, 4)} mm**.`
+```
+
+```{ojs}
+//| echo: false
+{
+  const w = Math.max(280, Math.min(width, 780)), estreito = w < 520;
+  const ys = [...subgrupos.map(s => s.xb), lim.lsc, lim.lic];
+  const pad = (d3.max(ys) - d3.min(ys)) * 0.1;
+  const y0 = d3.min(ys) - pad, y1 = d3.max(ys) + pad;
+  const zonas = regras_extras ? [1, 2].flatMap(m => [lim.centro + m * lim.sm, lim.centro - m * lim.sm]) : [];
+  const nomes = [{y: lim.lsc, t: "LSC"}, {y: lim.centro, t: "LC"}, {y: lim.lic, t: "LIC"}];
+  return Plot.plot({
+    width: w, height: estreito ? 250 : 300, marginLeft: 58, marginRight: 34, marginTop: 24,
+    style: {fontSize: estreito ? "11px" : "12px"},
+    x: {label: "Subgrupo", domain: [0.5, sim_subgrupos + 0.5], ticks: estreito ? 6 : 15},
+    y: {label: "Média do subgrupo (mm)", domain: [y0, y1], tickFormat: d => fmt(d, 3), grid: true},
+    marks: [
+      Plot.rect([{x1: inicio - 0.5, x2: sim_subgrupos + 0.5}], {x1: "x1", x2: "x2", y1: y0, y2: y1, fill: "#f2f2f2"}),
+      Plot.ruleY(zonas, {stroke: "#666666", strokeDasharray: "1,3"}),
+      Plot.ruleY([lim.lsc, lim.lic], {stroke: "#191919", strokeWidth: 1.6}),
+      Plot.ruleY([lim.centro], {stroke: "#666666"}),
+      Plot.text(nomes, {x: sim_subgrupos + 0.5, y: "y", text: "t", dx: 4, textAnchor: "start", fill: "#191919"}),
+      Plot.line(subgrupos, {x: "k", y: "xb", stroke: "#666666", strokeWidth: 1}),
+      Plot.dot(subgrupos, {x: "k", y: "xb", fill: "#257de0", r: 3.5}),
+      Plot.dot(subgrupos.filter(s => sinaisX.includes(s.k)), {x: "k", y: "xb", r: 8, stroke: "#dc3c3d", strokeWidth: 2, fill: "none"}),
+      Plot.text(subgrupos.filter(s => sinaisX.includes(s.k)), {x: "k", y: "xb", text: s => regrasEm(s.k).join(","), dy: -16, fill: "#191919", fontWeight: "bold"}),
+      Plot.text([{x: inicio - 0.3, t: "depois da mudança"}], {x: "x", text: "t", frameAnchor: "top", textAnchor: "start", dy: 6, fill: "#666666"})
+    ]
+  });
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  const w = Math.max(280, Math.min(width, 780)), estreito = w < 520;
+  const topo = Math.max(lim.lsc_r, d3.max(subgrupos, s => s.r)) * 1.12;
+  const nomes = [{y: lim.lsc_r, t: "LSC"}, {y: lim.lic_r, t: "LIC"}];
+  return Plot.plot({
+    width: w, height: estreito ? 200 : 230, marginLeft: 58, marginRight: 34, marginTop: 16,
+    style: {fontSize: estreito ? "11px" : "12px"},
+    x: {label: "Subgrupo", domain: [0.5, sim_subgrupos + 0.5], ticks: estreito ? 6 : 15},
+    y: {label: "Amplitude (mm)", domain: [0, topo], tickFormat: d => fmt(d, 3), grid: true},
+    marks: [
+      Plot.rect([{x1: inicio - 0.5, x2: sim_subgrupos + 0.5}], {x1: "x1", x2: "x2", y1: 0, y2: topo, fill: "#f2f2f2"}),
+      Plot.ruleY([lim.lsc_r, lim.lic_r], {stroke: "#191919", strokeWidth: 1.6}),
+      Plot.text(nomes, {x: sim_subgrupos + 0.5, y: "y", text: "t", dx: 4, textAnchor: "start", fill: "#191919"}),
+      Plot.line(subgrupos, {x: "k", y: "r", stroke: "#666666", strokeWidth: 1}),
+      Plot.dot(subgrupos, {x: "k", y: "r", fill: "#f47230", r: 3.5}),
+      Plot.dot(subgrupos.filter(s => foraR.includes(s.k)), {x: "k", y: "r", r: 8, stroke: "#dc3c3d", strokeWidth: 2, fill: "none"})
+    ]
+  });
+}
+```
+
+```{ojs}
+//| echo: false
+{
+  // First signal at or after the change, counting the first changed subgroup as 1.
+  const depois = lista => lista.find(k => k >= inicio);
+  const antes = lista => lista.filter(k => k < inicio).length;
+  const dito = k => k === undefined ? `nenhum nos ${sim_subgrupos} subgrupos` : `subgrupo ${k} (${k - inicio + 1}º depois da mudança)`;
+  const kx = depois(foraX), kr = depois(foraR), ke = depois(sinaisX);
+  const p = probFora(lim, u2_n, desloc, dispersao);
+  const cada = q => q < 1e-9 ? "praticamente nunca" : q < 1 / 1000 ? "menos de uma vez a cada 1.000 subgrupos" : `uma vez a cada ${fmt(1 / q, 1)} subgrupos`;
+  return md`**Gráfico X̄, regra 1:** primeiro sinal depois da mudança: ${dito(kx)}.${regras_extras ? `  \n**Com as regras 2 a 4:** primeiro sinal: ${dito(ke)}${ke === undefined ? "" : `, pela(s) regra(s) ${regrasEm(ke).join(", ")}`}.` : ""}  \n**Gráfico R:** primeiro sinal depois da mudança: ${dito(kr)}.  \n**Sinais antes da mudança** (alarmes falsos, já que nada mudou): ${antes(sinaisX)} no gráfico X̄ e ${antes(foraR)} no gráfico R.  \n**Valor esperado** com estes ajustes, pela regra 1: o gráfico X̄ tem um ponto fora ${cada(p.xbar)}; o gráfico R, ${cada(p.r)}. Cada sorteio varia em torno desses valores.`;
+}
+```
+
+**Para explorar.**
+
+1. Coloque a dispersão em 1,0 e o deslocamento em `{python} br(sim_desloc, 1)` (um desvio-padrão dos eixos, ou `{python} mm(sim_desloc * fase1.sigma, 4)` mm), com a mudança no subgrupo `{python} SIM_INICIO`. Sorteie várias amostras e anote em quantos subgrupos, contando o da mudança como o primeiro, o gráfico X̄ dá o primeiro sinal pela regra 1. Depois, ligue as regras 2 a 4 e compare. *Resposta:* em média, cerca de `{python} br(arl_desloc, 1)` subgrupos pela regra 1, mas cada sorteio varia muito: o sinal pode vir já no primeiro subgrupo ou depois do décimo. Com as regras 2 a 4, o primeiro sinal nunca vem depois do da regra 1, e com frequência vem antes. O custo são os alarmes falsos: volte o deslocamento a 0, mantenha as regras ligadas e sorteie várias amostras. De vez em quando aparece um sinal sem que nada tenha mudado.
+2. Volte o deslocamento a 0 e ponha a dispersão em `{python} br(sim_disp, 1)`, isto é, o desvio-padrão dos eixos dobrado a partir do subgrupo `{python} SIM_INICIO`. Qual gráfico dá sinal mais cedo, o X̄ ou o R? *Resposta:* o gráfico R. Com o desvio-padrão dobrado, a chance de uma amplitude passar do LSC é de `{python} pct(p_r_disp, 0)` por subgrupo (um sinal a cada `{python} br(arl_r_disp, 1)` subgrupos), contra `{python} pct(p_x_disp, 0)` no gráfico X̄ (a cada `{python} br(arl_x_disp, 1)`), porque a média não se moveu e só a dispersão das médias aumentou. Sem nenhuma mudança, a espera média pelo alarme falso é de `{python} br(arl_x_calmo, 0)` subgrupos no gráfico X̄ e de `{python} br(arl_r_calmo, 0)` no gráfico R.
+:::
+
+::: {.content-visible unless-format="html"}
+A simulação desta unidade está na versão online do curso, na seção Simulação da Unidade 2: {{< online "unidades/02-graficos-variaveis.html#u2-simulacao" >}}. Nela, você desloca a média ou aumenta a dispersão de um processo simulado e acompanha, no gráfico X̄-R, quantos subgrupos se passam até o primeiro sinal.
+:::
 
 ## Planilha
 
-*Em breve.*
+Baixe a planilha desta unidade: [[u2_controle_variaveis.xlsx](../planilhas/u2_controle_variaveis.xlsx)]{.content-visible when-format="html"}[{{< online "planilhas/u2_controle_variaveis.xlsx" "u2_controle_variaveis.xlsx" >}}]{.content-visible unless-format="html"} (para Excel e LibreOffice Calc, sem macros). Ela traz os dados dos `{python} K` subgrupos e dos `{python} len(ind)` lotes e refaz, com fórmulas visíveis, os Exemplos 1 e 2 e os gráficos X̄-R e I-MR.
+
+Comece pela aba **Leia-me**, que descreve cada aba. As abas **Xbarra-R** e **I-MR** trazem, na parte de cima, as médias, as amplitudes e os limites, e, na tabela, uma coluna para cada sinal: **Fora X̄** (ou **Fora I**) e **Fora R** (ou **Fora MR**) marcam a regra 1; **Regra 2**, **Regra 3** e **Regra 4** marcam as sequências, e o valor 1 indica sinal. Os pontos que dão sinal ficam em vermelho, e os gráficos se atualizam quando você muda um dado.
+
+Na aba **Parâmetros**, o número de subgrupos usados nos limites fica em uma célula amarela: mude de `{python} BASE` para `{python} K` e veja os limites e os sinais mudarem, como na @tbl-u2-fases. As constantes $A_2$, $D_3$, $D_4$ e $d_2$ também ficam ali, com a origem de cada uma.
+
+No Excel em português, as funções correspondentes são `MÉDIA`, `MÁXIMO` e `MÍNIMO` (média e amplitude de cada subgrupo), `ABS` (amplitude móvel), `SE`, `OU` e `E` (marcação dos sinais), `SOMASE` (soma dos subgrupos da Fase I), `CONT.NÚM` e `CONT.SE` (contagem nas regras de sequência).
 
 ::: {.callout-tip collapse="true"}
-## Para quem programa
-Em breve: o mesmo cálculo em Python, com os dados do curso.
+## Para quem programa: os cálculos da unidade em Python
+O código abaixo usa apenas a biblioteca padrão do Python (módulos `csv` e `statistics`) e refaz os Exemplos 1 e 2. Baixe os arquivos [u2_subgrupos.csv](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/dados/u2_subgrupos.csv) e [u2_individuais.csv](https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/dados/u2_individuais.csv) e ajuste os caminhos.
+
+```{python}
+#| echo: true
+import csv
+import statistics
+
+# Constantes das tabelas (Montgomery, 2013, apêndice VI;
+# NIST/SEMATECH, seções 6.3.2.1 e 6.3.2.2)
+A2, D3, D4, D2 = 0.577, 0.0, 2.114, 2.326   # subgrupos de 5 eixos
+D2_MR, E2, D4_MR = 1.128, 2.66, 3.267       # amplitude móvel de 2
+FASE1 = 18  # subgrupos anteriores à mudança de média
+
+# Gráfico X̄-R: um subgrupo por hora
+# ajuste os caminhos dos arquivos
+with open("../dados/u2_subgrupos.csv", encoding="utf-8") as f:
+    subgrupos = {}
+    for linha in csv.DictReader(f):
+        subgrupos.setdefault(int(linha["subgrupo"]), []).append(
+            float(linha["diametro_mm"]))
+medias = [statistics.fmean(v) for v in subgrupos.values()]
+amplitudes = [max(v) - min(v) for v in subgrupos.values()]
+
+xbb = statistics.fmean(medias[:FASE1])        # x duas barras
+rbar = statistics.fmean(amplitudes[:FASE1])   # amplitude média
+lsc, lic = xbb + A2 * rbar, xbb - A2 * rbar
+lsc_r, lic_r = D4 * rbar, D3 * rbar
+print(f"X-barra:  LC = {xbb:.4f}  LIC = {lic:.4f}  LSC = {lsc:.4f}")
+print(f"R:        LC = {rbar:.5f}  LIC = {lic_r:.4f}  LSC = {lsc_r:.4f}")
+print("sigma = Rbar/d2 =", round(rbar / D2, 4))
+print("médias além dos limites:",
+      [k for k, m in enumerate(medias, start=1) if not lic < m < lsc])
+print("amplitudes além do LSC:",
+      [k for k, r in enumerate(amplitudes, start=1) if r > lsc_r])
+
+# Gráfico I-MR: um eixo por lote
+with open("../dados/u2_individuais.csv", encoding="utf-8") as f:
+    x = [float(linha["diametro_mm"]) for linha in csv.DictReader(f)]
+mr = [abs(b - a) for a, b in zip(x, x[1:])]
+media, mrbar = statistics.fmean(x), statistics.fmean(mr)
+lsc_i, lic_i = media + E2 * mrbar, media - E2 * mrbar
+print(f"I:        LC = {media:.4f}  LIC = {lic_i:.4f}  LSC = {lsc_i:.4f}")
+print(f"MR:       LC = {mrbar:.5f}  LSC = {D4_MR * mrbar:.4f}")
+print("lotes além dos limites do gráfico I:",
+      [k for k, v in enumerate(x, start=1) if not lic_i < v < lsc_i])
+print("amplitudes móveis além do LSC (lote do fim do par):",
+      [k for k, r in enumerate(mr, start=2) if r > D4_MR * mrbar])
+```
+
+Os valores coincidem com os dos Exemplos 1 e 2. O Python imprime os números com ponto decimal, e não com vírgula. As regras de sequência (regras 2 a 4) e as demais funções da unidade estão em [cep/u2.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/u2.py), e os gráficos, em [cep/figuras.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/figuras.py).
 :::
 
 ## Questões de autoestudo
 
-*Em breve.*
+**Questão 1.** Rafael propõe duas mudanças na coleta para "aproveitar melhor" o tempo do operador: (a) em vez de cinco eixos seguidos, pegar um eixo a cada 12 minutos e reunir os cinco no subgrupo da hora; (b) nos dias de pico, montar cada subgrupo com eixos de tornos diferentes da linha. Explique o que cada mudança faria com a amplitude dos subgrupos, com os limites do gráfico X̄ e com a capacidade do gráfico de detectar uma troca de pastilha mal ajustada. Que coleta você recomendaria?
+
+**Questão 2.** Os subgrupos `{python} BASE + 2`, `{python} BASE + 3` e `{python} BASE + 4` mediram, respectivamente, `{python} lista(sub[BASE + 1].valores)` mm; `{python} lista(sub[BASE + 2].valores)` mm; e `{python} lista(sub[BASE + 3].valores)` mm. Calcule a média e a amplitude de cada um e compare-as com os limites da Fase I (Exemplo 1). Rafael conclui que, como esses três subgrupos estão dentro dos limites, o problema do subgrupo `{python} s19.numero` "se resolveu sozinho". Use as regras de sequência para avaliar essa conclusão.
+
+**Questão 3.** Ao ver o lote `{python} L17["lote"]` acima do LSE, Rafael propõe reduzir o *offset* do torno da versão especial em `{python} mm(ajuste)` mm, a diferença entre esse lote e o nominal, para todos os lotes seguintes. Use os gráficos I-MR para avaliar a proposta. Supondo que o processo continue com o centro e o desvio-padrão estimados no Exemplo 2, estime com o modelo normal a fração de eixos que ficaria abaixo do LIE depois do ajuste. O que Marina deveria fazer no lugar disso?
 
 ## Questões objetivas
 
-*Em breve.*
+**Questão 1.** Marina precisa definir como o operador vai formar os subgrupos do gráfico X̄-R. Qual plano de amostragem forma subgrupos racionais?
+
+a) Cinco eixos produzidos em sequência no mesmo torno, a cada hora.
+b) Um eixo a cada 12 minutos, reunindo os cinco eixos da hora em um subgrupo.
+c) Cinco eixos de tornos diferentes da linha, coletados no mesmo horário.
+d) Os cinco eixos de maior diâmetro entre os produzidos na hora.
+e) Cinco eixos seguidos, coletados apenas quando o operador suspeitar de algum problema.
+
+**Questão 2.** Para monitorar a produção a partir do subgrupo `{python} s19.numero`, Marina quer o LSC do gráfico X̄. Ela dispõe dos seguintes resultados:
+
+- com os `{python} BASE` primeiros subgrupos: $\bar{\bar{x}}$ = `{python} mm(fase1.centro, 4)` mm, $\bar{R}$ = `{python} mm(fase1.rbar, 5)` mm e desvio-padrão dos `{python} BASE * n` eixos $s$ = `{python} mm(s_base, 4)` mm;
+- com os `{python} K` subgrupos: $\bar{\bar{x}}$ = `{python} mm(todos.centro, 4)` mm, $\bar{R}$ = `{python} mm(todos.rbar, 5)` mm e desvio-padrão dos `{python} K * n` eixos $s$ = `{python} mm(s_todos, 4)` mm.
+
+Sabendo que, para $n$ = 5, $A_2$ = `{python} br(u2.A2, 3)`, e que a especificação é `{python} mm(NOM)` ± `{python} mm(LSE - NOM)` mm, o LSC adequado é de aproximadamente:
+
+a) `{python} mm(q_3s, 4)` mm.
+b) `{python} mm(LSE, 4)` mm.
+c) `{python} mm(fase1.lsc, 4)` mm.
+d) `{python} mm(q_s125, 4)` mm.
+e) `{python} mm(todos.lsc, 4)` mm.
+
+**Questão 3.** Com os limites da Fase I, a linha central do gráfico X̄ está em `{python} mm(fase1.centro, 4)` mm, e as linhas de 1 e 2 desvios-padrão da média, acima dela, em `{python} mm(fase1.centro + fase1.sigma_media, 4)` mm e `{python} mm(fase1.centro + 2 * fase1.sigma_media, 4)` mm. As médias dos subgrupos `{python} BASE` a `{python} BASE + 5` foram `{python} lista(xb[BASE - 1:BASE + 5], 4)` mm, e o LSC é `{python} mm(fase1.lsc, 4)` mm. Depois do sinal no subgrupo `{python} s19.numero`, Rafael argumenta que os subgrupos seguintes voltaram para dentro dos limites. Considerando a regra 1 e as três regras de sequência da unidade, assinale a alternativa correta.
+
+a) Rafael tem razão: como só a regra 1 indica causa especial, o processo voltou ao normal no subgrupo `{python} BASE + 2`.
+b) A regra 4 dá sinal no subgrupo `{python} BASE + 5`, porque todos os subgrupos desde o `{python} s19.numero` estão acima da linha central.
+c) A regra 2 dá sinal no subgrupo `{python} BASE + 3`, porque dois dos três últimos subgrupos estão acima da linha central.
+d) O operador deveria corrigir o *offset* a cada subgrupo acima da linha central, para trazer a média de volta.
+e) A regra 3 dá sinal no subgrupo `{python} regras1[3][0]`: quatro das cinco médias dos subgrupos `{python} regras1[3][0] - 4` a `{python} regras1[3][0]` estão acima da linha de 1 desvio-padrão.
+
+**Questão 4 (asserção e razão).** Considere as afirmações a seguir.
+
+I. O subgrupo `{python} s19.numero` indica que o processo mudou, embora todos os seus cinco eixos estejam dentro da especificação.
+
+**PORQUE**
+
+II. Os limites de controle do gráfico X̄ são obtidos a partir dos limites de especificação do cliente, com uma margem de segurança para que o processo seja corrigido antes de produzir peças fora.
+
+A respeito dessas asserções, assinale a opção correta.
+
+a) As asserções I e II são verdadeiras, e a II é uma justificativa correta da I.
+b) As asserções I e II são verdadeiras, mas a II não é uma justificativa correta da I.
+c) A asserção I é verdadeira, e a II é falsa.
+d) A asserção I é falsa, e a II é verdadeira.
+e) As asserções I e II são falsas.
+
+**Questão 5.** Para os `{python} len(x)` lotes da versão especial, $\bar{x}$ = `{python} mm(imr.media, 4)` mm, $\overline{MR}$ = `{python} mm(imr.mrbar, 5)` mm e o desvio-padrão dos `{python} len(x)` diâmetros é $s$ = `{python} mm(s30, 4)` mm. Sobre o gráfico I-MR desses dados, assinale a alternativa correta.
+
+a) Como cada ponto é um eixo, os limites do gráfico I são $\bar{x} \pm 3\overline{MR}$, e o LSC fica em `{python} mm(imr.media + 3 * imr.mrbar, 4)` mm.
+b) O desvio-padrão estimado é $\overline{MR}/1{,}128 \approx$ `{python} mm(imr.sigma, 4)` mm, e só o lote `{python} L17["lote"]` fica fora dos limites do gráfico I, que vão de `{python} mm(imr.lic, 4)` mm a `{python} mm(imr.lsc, 4)` mm.
+c) Os dois pontos do gráfico MR acima do LSC indicam duas causas especiais, uma no lote `{python} foraMR[0]` e outra no lote `{python} foraMR[1]`.
+d) O desvio-padrão deveria ser estimado por $s$ = `{python} mm(s30, 4)` mm, porque usa todos os diâmetros e, por isso, dá limites mais confiáveis.
+e) Como cada ponto é um eixo, o gráfico I é menos sensível à falta de normalidade dos dados que o gráfico X̄.
 
 ## Gabarito comentado
 
-*Em breve.*
+### Questões de autoestudo
+
+**Questão 1** (objetivo 1). *Resposta esperada:* nas duas mudanças, cada subgrupo passaria a incluir variação que não é de curto prazo. Em (a), entram no subgrupo as mudanças que acontecem ao longo da hora (aquecimento, desgaste, uma eventual troca de pastilha); em (b), entram as diferenças entre os tornos. A amplitude dos subgrupos aumenta, $\bar{R}$ aumenta e os limites do gráfico X̄ ($\bar{\bar{x}} \pm A_2\bar{R}$) se alargam. Uma troca de pastilha mal ajustada passaria a aparecer, em parte, *dentro* do subgrupo, e não entre subgrupos, e o gráfico demoraria mais a dar sinal, ou nem daria. Em (b), há ainda um problema de interpretação: um sinal não diria qual torno mudou. Recomendação: manter cinco eixos consecutivos do mesmo torno por hora e, se for preciso acompanhar vários tornos, um gráfico para cada torno. *Critérios:* relacionar a forma de coleta com a variação dentro do subgrupo, com $\bar{R}$ e com a largura dos limites; concluir que a sensibilidade diminui; recomendar subgrupos racionais.
+
+**Questão 2** (objetivos 2 e 4). *Resposta esperada:*
+
+```{python}
+#| output: asis
+for s in sub[BASE + 1:BASE + 4]:
+    print(f"- Subgrupo {s.numero}: $\\bar{{x}}$ = {mm(s.media, 4)} mm; $R$ = {mm(max(s.valores))} $-$ {mm(min(s.valores))} = {mm(s.amplitude)} mm.")
+```
+
+As três médias estão entre `{python} mm(fase1.lic, 4)` mm e `{python} mm(fase1.lsc, 4)` mm, e as três amplitudes estão abaixo de `{python} mm(fase1.lsc_r, 4)` mm. Pela regra 1, não há sinal nesses subgrupos. Mas as três médias estão acima da linha de 1 desvio-padrão (`{python} mm(fase1.centro + fase1.sigma_media, 4)` mm), assim como a do subgrupo `{python} s19.numero`. No subgrupo `{python} regras1[3][0]`, quatro das cinco últimas médias (subgrupos `{python} regras1[3][0] - 4` a `{python} regras1[3][0]`) estão acima dessa linha: a regra 3 dá sinal. A conclusão de Rafael está errada: a média do processo continua deslocada para cima, e a dispersão não mudou (gráfico R sob controle). A causa precisa ser encontrada, como Marina fez no diário de bordo. *Critérios:* médias e amplitudes corretas; comparação com os dois gráficos; aplicação correta da regra 3 (contagem de quatro em cinco, do mesmo lado); conclusão de que ponto dentro dos limites não basta quando há padrão.
+
+**Questão 3** (objetivos 3, 4 e 5). *Resposta esperada:* o gráfico I mostra que o lote `{python} L17["lote"]` é um ponto isolado: o lote `{python} L17["lote"] + 1` volta a `{python} mm(x[17])` mm, e os outros lotes oscilam em torno de `{python} mm(imr.media, 4)` mm, dentro dos limites. Não há indício de que o processo inteiro tenha subido; há uma causa especial em um lote. Se o *offset* fosse reduzido em `{python} mm(ajuste)` mm, o centro do processo iria para cerca de `{python} mm(imr.media - ajuste, 4)` mm. Com $\hat{\sigma}$ = `{python} mm(imr.sigma, 4)` mm, o escore z do LIE seria (`{python} mm(LIE)` $-$ `{python} mm(imr.media - ajuste, 4)`) / `{python} mm(imr.sigma, 4)` $\approx$ `{python} br((LIE - (imr.media - ajuste)) / imr.sigma, 2)`, e cerca de `{python} pct(abaixo_ajuste, 0)` dos eixos ficariam abaixo do LIE. O ajuste trocaria um lote ruim por quase todos os lotes ruins. Marina deveria investigar o que aconteceu no lote `{python} L17["lote"]` (*setup*, programa, operador, matéria-prima), eliminar a causa, separar e inspecionar o lote e não mexer no processo dos lotes seguintes. *Critérios:* leitura correta do gráfico I (ponto isolado, sem mudança de patamar); cálculo do novo centro, do escore z e da fração com o modelo normal; distinção entre ação sobre o produto e ação sobre o processo; menção ao ajuste excessivo.
+
+### Questões objetivas
+
+**Questão 1** (objetivo 1). **Resposta: a.**
+
+- a) **Correta.** Eixos consecutivos do mesmo torno só carregam a variação de curto prazo; as mudanças ao longo do tempo aparecem entre os subgrupos, onde o gráfico as procura.
+- b) Incorreta. Espalhar a coleta pela hora coloca dentro do subgrupo as mudanças que acontecem nesse intervalo, o que aumenta $\bar{R}$, alarga os limites e reduz a sensibilidade do gráfico.
+- c) Incorreta. As diferenças entre os tornos passam a fazer parte da amplitude, o que alarga os limites; além disso, um sinal não diria qual torno mudou.
+- d) Incorreta. Escolher os maiores eixos distorce a amostra: a média fica viesada para cima e a amplitude, artificialmente pequena.
+- e) Incorreta. O gráfico precisa de coletas regulares, decididas antes de olhar o processo; coletar só quando há suspeita impede comparar o processo com o seu comportamento habitual.
+
+**Questão 2** (objetivo 2). **Resposta: c.** Os limites usados na Fase II vêm de um período sem causas especiais (os `{python} BASE` primeiros subgrupos), e o gráfico X̄ usa a dispersão das médias: LSC = `{python} mm(fase1.centro, 4)` + `{python} br(u2.A2, 3)` × `{python} mm(fase1.rbar, 5)` $\approx$ `{python} mm(fase1.lsc, 4)` mm.
+
+- a) Incorreta. `{python} mm(q_3s, 4)` mm é $\bar{\bar{x}} + 3s$, com o desvio-padrão dos eixos individuais. Essa é a variação natural dos *eixos*; o gráfico X̄ marca *médias* de cinco eixos, cujo desvio-padrão é $\sigma/\sqrt{5}$.
+- b) Incorreta. `{python} mm(LSE, 4)` mm é o LSE, um limite de especificação, definido pelo cliente; ele não vem dos dados e não serve como limite de controle.
+- c) **Correta**, conforme o cálculo acima.
+- d) Incorreta. `{python} mm(q_s125, 4)` mm é $\bar{\bar{x}} + 3s/\sqrt{5}$, com o desvio-padrão dos `{python} K * n` eixos. Esse $s$ mistura a variação dentro e entre subgrupos, inclusive a mudança a partir do subgrupo `{python} s19.numero`, e superestima $\sigma$; o correto é usar $\bar{R}/d_2$, de um período estável.
+- e) Incorreta. `{python} mm(todos.lsc, 4)` mm usa os `{python} K` subgrupos, inclusive os deslocados. A linha central sobe e o limite também; com ele, o subgrupo `{python} s19.numero` nem daria sinal (@tbl-u2-fases).
+
+**Questão 3** (objetivo 4). **Resposta: e.** Nos subgrupos `{python} regras1[3][0] - 4` a `{python} regras1[3][0]`, as médias acima de `{python} mm(fase1.centro + fase1.sigma_media, 4)` mm são as dos subgrupos `{python} s19.numero` a `{python} regras1[3][0]`: quatro de cinco, do mesmo lado, e a do subgrupo `{python} regras1[3][0]` é uma delas.
+
+- a) Incorreta. Pontos dentro dos limites não garantem estabilidade quando formam um padrão; a regra 3 mostra que a média continua deslocada.
+- b) Incorreta. A regra 4 exige oito pontos seguidos do mesmo lado; do subgrupo `{python} s19.numero` ao `{python} BASE + 5`, são cinco.
+- c) Incorreta. A regra 2 exige dois de três pontos além de *2 desvios-padrão*, e não apenas acima da linha central. Nos subgrupos `{python} BASE + 1` a `{python} BASE + 3`, só o `{python} s19.numero` passa de `{python} mm(fase1.centro + 2 * fase1.sigma_media, 4)` mm.
+- d) Incorreta. Corrigir o *offset* a cada subgrupo é ajuste excessivo; o sinal pede a busca da causa especial (aqui, a correção feita depois da troca de pastilha), e não ajustes sucessivos.
+- e) **Correta**, conforme a contagem acima.
+
+**Questão 4** (objetivos 4 e 5). **Resposta: c.** A asserção I é verdadeira: a média do subgrupo `{python} s19.numero` (`{python} mm(s19.media, 4)` mm) passa do LSC (`{python} mm(fase1.lsc, 4)` mm), embora todos os eixos estejam abaixo do LSE. A asserção II é falsa: os limites de controle são calculados com os dados do processo ($\bar{\bar{x}} \pm A_2\bar{R}$) e não dependem da especificação.
+
+- a) Incorreta. A II é falsa; além disso, uma margem tirada da especificação não diria se o processo mudou.
+- b) Incorreta. A II é falsa.
+- c) **Correta.**
+- d) Incorreta. A I é verdadeira: estar dentro da especificação não impede o processo de estar fora de controle.
+- e) Incorreta. A I é verdadeira.
+
+**Questão 5** (objetivo 3). **Resposta: b.** $\hat{\sigma}$ = `{python} mm(imr.mrbar, 5)` / `{python} br(u2.D2_MR, 3)` $\approx$ `{python} mm(imr.sigma, 4)` mm; limites = `{python} mm(imr.media, 4)` ± `{python} br(u2.E2, 2)` × `{python} mm(imr.mrbar, 5)`, de `{python} mm(imr.lic, 4)` mm a `{python} mm(imr.lsc, 4)` mm. Só o lote `{python} L17["lote"]` (`{python} mm(L17["diametro_mm"])` mm) fica fora.
+
+- a) Incorreta. $\overline{MR}$ não é um desvio-padrão; é preciso dividi-lo por $d_2$ = `{python} br(u2.D2_MR, 3)`. Com $\bar{x} \pm 3\overline{MR}$, os limites ficariam largos demais.
+- b) **Correta**, conforme o cálculo acima.
+- c) Incorreta. O lote `{python} L17["lote"]` entra nas duas amplitudes móveis ($MR_{17}$ e $MR_{18}$); os dois sinais vêm de uma única causa especial.
+- d) Incorreta. O desvio-padrão dos `{python} len(x)` diâmetros é inflado pelo próprio lote `{python} L17["lote"]` e mistura variação de curto e de longo prazo; limites calculados com ele ficariam largos e o gráfico perderia sensibilidade.
+- e) Incorreta. É o contrário: as médias de subgrupos tendem à normalidade mesmo quando os valores individuais não são normais; o gráfico I, que usa valores individuais, é mais sensível à falta de normalidade.
 
 ## Resumo
 
-*Em breve.*
+- O **gráfico de controle** responde se o processo está **estável** (só causas comuns), e não se ele atende à especificação. A linha central e os limites de controle, a ±3 desvios-padrão da estatística marcada, vêm dos dados do processo.
+- **Subgrupos racionais** reúnem itens produzidos em condições quase iguais (aqui, cinco eixos seguidos por hora), para que as causas especiais apareçam *entre* os subgrupos.
+- **Gráfico X̄-R:** LC = $\bar{\bar{x}}$, limites $\bar{\bar{x}} \pm A_2\bar{R}$; gráfico R com limites $D_3\bar{R}$ e $D_4\bar{R}$; $\hat{\sigma} = \bar{R}/d_2$. Leia primeiro o gráfico R.
+- **Fase I** calcula os limites com um período estável; **Fase II** monitora com os limites fixos. Limites calculados com dados contaminados escondem as causas especiais.
+- **Gráfico I-MR**, para um item por vez: limites $\bar{x} \pm 2{,}66\,\overline{MR}$ e $\text{LSC}_{MR} = 3{,}267\,\overline{MR}$. Um valor atípico gera dois sinais no gráfico MR. O gráfico I é sensível à falta de normalidade e à autocorrelação.
+- **Sinais:** um ponto além dos limites (regra 1); dois de três além de 2σ, quatro de cinco além de 1σ e oito seguidos do mesmo lado (regras 2 a 4). Mais regras detectam mudanças mais cedo, mas dão mais alarmes falsos.
+- Diante de um sinal, **procure a causa especial antes de ajustar**; sem sinal, não mexa no processo.
+- **Limites de controle não são limites de especificação.** Na Usinagem Horizonte, o subgrupo `{python} s19.numero` estava fora de controle com todos os eixos dentro da especificação; o lote `{python} L17["lote"]` estava fora dos dois.
+
+**Na próxima unidade**, Marina enfrenta defeitos que não se medem com micrômetro, como riscos e rebarbas, e precisa de gráficos de controle para contagens.
+
+## Referências {.unnumbered}
+
+COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico de qualidade**. 2. ed. São Paulo: Atlas, 2005.
+
+MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
+
+NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 16 dez. 2026.
+
+SHEWHART, W. A. **Economic control of quality of manufactured product**. New York: D. Van Nostrand, 1931.
+
+Para aprofundar os temas desta unidade, veja os capítulos sobre gráficos de controle para variáveis de Montgomery (2013) e de Costa, Epprecht e Carpinetti (2005), e a seção 6.3 do NIST/SEMATECH (2012).
