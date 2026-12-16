@@ -54,11 +54,12 @@ def numeros(texto: str) -> list[int]:
 
 
 def test_every_figure_has_caption_and_alt_text_and_a_function():
-    from cep import figuras
-
+    # cep.figuras needs matplotlib (site dependencies), so look the functions up in its source
+    funcoes = set(re.findall(r"^def (\w+)\(", (QMD.parent.parent / "cep" / "figuras.py").read_text(encoding="utf-8"), re.M))
     for label in FIGURAS:
         assert len(opcao(label, "fig-cap")) > 40 and len(opcao(label, "fig-alt")) > 80
-        assert callable(getattr(figuras, "u2_" + label.removeprefix("fig-u2-").replace("-", "_")))
+        assert "u2_" + label.removeprefix("fig-u2-").replace("-", "_") in funcoes
+        assert f"F.u2_{label.removeprefix('fig-u2-').replace('-', '_')}()" in TEXTO
 
 
 def test_xbar_r_caption_and_alt_counts(dados):
