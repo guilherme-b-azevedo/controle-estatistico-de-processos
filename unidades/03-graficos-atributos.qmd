@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 from cep import datasets as D
 from cep import figuras as F
 from cep import u2, u3
-from cep.fmt import br, cerca, pct
+from cep.fmt import br, cerca, pct, saida_html
 
 # --- p chart: shafts inspected and shafts rejected per day, 25 days ---------------------
 dias = u3.carregar_defeituosos()
@@ -74,6 +74,7 @@ outras = [a for a in amostras if a.numero != ESPC]
 a_max = max(outras, key=lambda a: a.defeitos)
 assert a_max.numero == M and a_max.defeitos < cr.lsc and a_max.defeitos > 2 * c30.cbar
 p_max = u3.prob_poisson_acima(cr.cbar, a_max.defeitos - 1)  # P(C >= 9) at the revised mean
+p_max30 = u3.prob_poisson_acima(c30.cbar, a_max.defeitos - 1)  # the same with the mean of all the samples (question 5 asks about the 30-sample chart)
 assert min(a.defeitos for a in outras) == 1  # figure alt text: "entre 1 e 9 defeitos"
 regrasC = u2.regras(u3.escores_z_c(amostras, c30), 0.0, 1.0)
 assert regrasC == {1: [ESPC], 2: [], 3: [], 4: []}
@@ -128,6 +129,14 @@ def fr(v, d=4):
     """Fraction shown as a decimal: 0.0445 -> '0,0445'."""
     return br(v, d)
 
+def bm(v, d=2):
+    """A number placed inside $...$: the decimal comma is wrapped, '0{,}0445', so TeX adds no space after it."""
+    return br(v, d).replace(",", "{,}")
+
+def fm(v, d=4):
+    """Like fr(), for a number inside $...$."""
+    return bm(v, d)
+
 def nums(lst):
     """[1, 15, 19, 22] -> '1, 15, 19 e 22'."""
     s = [str(i) for i in lst]
@@ -154,11 +163,17 @@ alarme_normal = 2 * normal1  # two sides, normal model
 assert alarme_normal < alarme_220 < 2 * alarme_normal and alarme_5 > 3 * alarme_normal, "Para explorar 2 wording: a little above the normal model with n = 220, well above with n = 5"
 alarme_algum_220 = 1 - (1 - alarme_220) ** SIM_DIAS  # chance of at least one false alarm in a run
 alarme_algum_5 = 1 - (1 - alarme_5) ** SIM_DIAS
+# self-study 1(c): samples of 5 shafts, N_HORA samples a day (an assumption of the answer key)
+N_HORA = 8
+q5_dia14 = u3.prob_binomial_acima(N_PEQ, d14.p, l5.lsc)  # P(a sample of 5 signals) when the fraction is that of day 14
+pego_dia14 = 1 - (1 - q5_dia14) ** N_HORA  # P(at least one of the day's samples signals)
+falso_dia = 1 - (1 - alarme_5) ** N_HORA  # the same on a normal day: at least one false alarm
+assert q5_dia14 < 0.2 and 0.5 < pego_dia14 < 0.8 and 0.1 < falso_dia < 0.2, "self-study 1(c) wording: little detection, much false alarm"
 # "Para explorar" 3: the c chart, mean of 8 defects a sample after the change
 q_c = u3.prob_sinal_c(cr.cbar, SIM_C_DEPOIS)
 assert abs(u3.prob_sinal_c(cr.cbar, cr.cbar) - falso_c) < 1e-12  # LIC = 0: only the upper limit counts
 
-if "ojs_define" in globals():  # only defined when rendering HTML
+if saida_html():  # ojs_define prints a stray line in the PDF
     ojs_define(u3_pbar=pr.pbar, u3_cbar=cr.cbar, u3_n_min=N_FAB[0], u3_n_max=N_FAB[1],
                sim_dias=SIM_DIAS, sim_inicio=SIM_INICIO, sim_n=SIM_N, sim_p_pct=SIM_P_PCT,
                sim_c_depois=SIM_C_DEPOIS)
@@ -276,7 +291,7 @@ E a amostra `{python} a_max.numero`, com `{python} a_max.defeitos` defeitos, mai
 
 ::: {.callout-note}
 ## E se a unidade de inspeção mudar de tamanho?
-O gráfico c pressupõe que cada amostra tenha a mesma "oportunidade" de conter defeitos: aqui, sempre `{python} NE` eixos do mesmo modelo. Se o tamanho mudar, por exemplo amostras de 8 eixos em alguns dias e de 12 em outros, ou eixos de comprimentos diferentes, a contagem bruta deixa de ser comparável. Nesse caso, usa-se o **gráfico u**, que acompanha o número de defeitos **por unidade** (por eixo, por metro, por peça) e, como o gráfico p, tem limites que mudam com o tamanho da amostra (NIST/SEMATECH, 2012, seção 6.3.3). Ele não é tratado em detalhe neste curso.
+O gráfico c pressupõe que cada amostra tenha a mesma "oportunidade" de conter defeitos: aqui, sempre `{python} NE` eixos do mesmo modelo. Se o tamanho mudar, por exemplo amostras de 8 eixos em alguns dias e de 12 em outros, ou eixos de comprimentos diferentes, a contagem bruta deixa de ser comparável. Nesse caso, usa-se o **gráfico u**, que acompanha o número de defeitos **por unidade** (NIST/SEMATECH, 2012, seção 6.3.3), por exemplo por eixo, por metro ou por peça, e, como o gráfico p, precisa de limites que mudem com o tamanho da amostra. Ele não é tratado em detalhe neste curso.
 :::
 
 ### Quando a aproximação normal falha
@@ -293,15 +308,17 @@ No gráfico c, a situação é pior: $\bar{c}$ = `{python} br(cr.cbar, 2)` fica 
 ```{python}
 #| label: fig-u3-poisson
 #| fig-cap: "Probabilidade de cada número de defeitos em uma amostra de 10 eixos, pela distribuição de Poisson com a média revisada (barras), e a curva normal com a mesma média e o mesmo desvio-padrão. A linha vertical marca o LSC revisado."
-#| fig-alt: "Gráfico de barras com o número de defeitos, de zero a cerca de quinze, no eixo horizontal e a probabilidade no vertical. As barras sobem até um máximo em três e quatro defeitos e descem devagar para a direita, numa cauda longa; à esquerda, a distribuição termina em zero defeito. A curva normal sobreposta é simétrica e avança para valores negativos à esquerda, onde não há barras. Uma linha vertical, perto de dez defeitos, marca o limite superior de controle; à direita dela ainda há barras pequenas."
+#| fig-alt: "Gráfico de barras com o número de defeitos, de zero a cerca de quinze, no eixo horizontal e a probabilidade no vertical. As barras sobem até um máximo em três e quatro defeitos e descem devagar para a direita, numa cauda longa; à esquerda, a distribuição termina em zero defeito. A curva normal sobreposta é simétrica e avança para valores negativos à esquerda, onde não há barras. Uma linha vertical, perto de dez defeitos, marca o limite superior de controle; à direita dela só se vê uma barra muito pequena, em dez defeitos."
 F.u3_poisson(); plt.show()
 ```
 
-O que fazer quando a aproximação é ruim? Esta unidade não resolve o problema, mas as saídas mais comuns são três (NIST/SEMATECH, 2012, seção 6.3.3.1):
+O que fazer quando a aproximação é ruim? Esta unidade não resolve o problema, mas há três saídas comuns:
 
-1. **aumentar a unidade de inspeção**, para que a contagem esperada passe do mínimo: com `{python} NE_MAIOR` eixos por amostra, em vez de `{python} NE`, a média esperada iria para cerca de `{python} br(c_maior, 1)` defeitos;
-2. usar **limites de probabilidade**, calculados diretamente pela distribuição de Poisson ou binomial, com tabelas ou com um programa;
+1. **aumentar a unidade de inspeção**, para que a contagem esperada passe do mínimo (a média de defeitos cresce com o número de eixos da amostra): com `{python} NE_MAIOR` eixos por amostra, em vez de `{python} NE`, a média esperada iria para cerca de `{python} br(c_maior, 1)` defeitos;
+2. usar **limites de probabilidade**, calculados diretamente pela distribuição de Poisson (ou da binomial, no gráfico p), com tabelas ou com um programa;
 3. **transformar os dados**, por exemplo com a raiz quadrada da contagem, para deixá-los mais próximos da normal, sabendo que o gráfico passa a ter uma escala diferente da contagem original.
+
+O NIST/SEMATECH (2012, seção 6.3.3.1) descreve as duas últimas saídas para o gráfico c: transformações da contagem e limites de probabilidade, obtidos em tabelas ou por programa.
 
 O NIST/SEMATECH (2012, seção 6.3.3.1) registra também que, quando $\bar{c}$ é menor que 9, o método de 3 desvios-padrão não produz limite inferior, o que se confirma aqui.
 
@@ -358,7 +375,7 @@ for k in EX:
            if l.lic_bruto < 0 else f"LIC = {fr(p25.pbar)} $-$ {fr(3 * l.sigma)} = {fr(l.lic)}")
     print(f"- **Dia {k}** ($n$ = {d.inspecionados}, $D$ = {d.defeituosos}): "
           f"$\\hat{{p}}$ = {d.defeituosos} / {d.inspecionados} $\\approx$ {fr(d.p)}; "
-          f"desvio-padrão = $\\sqrt{{{br(p25.pbar * (1 - p25.pbar), 5)} / {d.inspecionados}}}$ $\\approx$ {fr(l.sigma)}; "
+          f"desvio-padrão = $\\sqrt{{{bm(p25.pbar * (1 - p25.pbar), 5)} / {d.inspecionados}}}$ $\\approx$ {fr(l.sigma)}; "
           f"3 × {fr(l.sigma)} $\\approx$ {fr(3 * l.sigma)}; "
           f"LSC = {fr(p25.pbar)} + {fr(3 * l.sigma)} = {fr(l.lsc)} ({pp(l.lsc)}); {lic}.")
 ```
@@ -407,7 +424,7 @@ for k in (dia_nmin.numero, dia_nmax.numero):
     d, l = dias[k - 1], pr.do_dia(k)
     lic = (f"{fr(pr.pbar)} $-$ {fr(3 * l.sigma)} $\\approx$ {fr(l.lic_bruto)}, negativo, portanto LIC = 0" if l.lic_bruto < 0
            else f"LIC = {fr(pr.pbar)} $-$ {fr(3 * l.sigma)} $\\approx$ {fr(l.lic)} ({pp(l.lic)})")
-    print(f"- $n$ = {d.inspecionados}: desvio-padrão = $\\sqrt{{{fr(pr.pbar)} \\times {fr(1 - pr.pbar)} / {d.inspecionados}}}$ $\\approx$ {fr(l.sigma)}; "
+    print(f"- $n$ = {d.inspecionados}: desvio-padrão = $\\sqrt{{{fm(pr.pbar)} \\times {fm(1 - pr.pbar)} / {d.inspecionados}}}$ $\\approx$ {fr(l.sigma)}; "
           f"3 × {fr(l.sigma)} $\\approx$ {fr(3 * l.sigma)}; LSC = {fr(pr.pbar)} + {fr(3 * l.sigma)} $\\approx$ {fr(l.lsc)} ({pp(l.lsc)}); {lic}.")
 ```
 
@@ -555,7 +572,7 @@ md`A partir do dia ${inicio}, ${pDepois === u3_pbar ? `a fração defeituosa con
     x: {label: "Dia de inspeção", domain: [0.5, sim_dias + 0.5], ticks: estreito ? 6 : 15},
     y: {label: "Eixos defeituosos (%)", domain: [0, topo], tickFormat: d => fmt(d * 100, topo > 0.05 ? 0 : 1), grid: true},
     marks: [
-      Plot.rect([{x1: inicio - 0.5, x2: sim_dias + 0.5}], {x1: "x1", x2: "x2", y1: 0, y2: topo, fill: "#f2f2f2"}),
+      Plot.rect(semMudanca ? [] : [{x1: inicio - 0.5, x2: sim_dias + 0.5}], {x1: "x1", x2: "x2", y1: 0, y2: topo, fill: "#f2f2f2"}),
       Plot.ruleY([u3_pbar], {stroke: "#666666"}),
       Plot.line(dias, {x: "k", y: "lsc", curve: "step", stroke: "#191919", strokeWidth: 1.6}),
       Plot.line(dias, {x: "k", y: "lic", curve: "step", stroke: "#191919", strokeWidth: 1.6, strokeDasharray: "5,3"}),
@@ -619,7 +636,7 @@ md`A partir do dia ${inicio}, ${cDepois === u3_cbar ? `a média de defeitos por 
     x: {label: "Dia (uma amostra por dia)", domain: [0.5, sim_dias + 0.5], ticks: estreito ? 6 : 15},
     y: {label: "Defeitos na amostra", domain: [0, topo], grid: true},
     marks: [
-      Plot.rect([{x1: inicio - 0.5, x2: sim_dias + 0.5}], {x1: "x1", x2: "x2", y1: 0, y2: topo, fill: "#f2f2f2"}),
+      Plot.rect(semMudanca ? [] : [{x1: inicio - 0.5, x2: sim_dias + 0.5}], {x1: "x1", x2: "x2", y1: 0, y2: topo, fill: "#f2f2f2"}),
       Plot.ruleY([u3_cbar], {stroke: "#666666"}),
       Plot.ruleY([limC.lsc], {stroke: "#191919", strokeWidth: 1.6}),
       Plot.text(nomes, {x: sim_dias + 0.5, y: "y", text: "t", dx: 4, textAnchor: "start", fill: "#191919"}),
@@ -680,8 +697,11 @@ O código abaixo usa apenas a biblioteca padrão do Python (módulos `csv` e `ma
 import csv
 import math
 
-K_SIGMA = 3  # largura dos limites, em desvios-padrão (NIST/SEMATECH, seções 6.3.3.1 e 6.3.3.2)
-DIA_ESPECIAL, AMOSTRA_ESPECIAL = 14, 23  # causas encontradas e eliminadas
+# largura dos limites, em desvios-padrão
+# (NIST/SEMATECH, seções 6.3.3.1 e 6.3.3.2)
+K_SIGMA = 3
+# causas encontradas e eliminadas
+DIA_ESPECIAL, AMOSTRA_ESPECIAL = 14, 23
 
 def ler(caminho):
     with open(caminho, encoding="utf-8") as f:
@@ -689,52 +709,69 @@ def ler(caminho):
 
 # Gráfico p: um dia de inspeção final por linha
 # ajuste os caminhos dos arquivos
-inspecoes = [(int(r["dia"]), int(r["inspecionados"]), int(r["defeituosos"]))
+inspecoes = [(int(r["dia"]), int(r["inspecionados"]),
+              int(r["defeituosos"]))
              for r in ler("../dados/u3_defeituosos.csv")]
 
 def limites_p(inspecoes, excluir=()):
-    """pbar (total de defeituosos / total de inspecionados) e o LIC e o LSC de cada dia."""
+    """pbar e o LIC e o LSC de cada dia (limites variáveis)."""
     usados = [(n, d) for k, n, d in inspecoes if k not in excluir]
     pbar = sum(d for n, d in usados) / sum(n for n, d in usados)
     faixas = {}
     for k, n, _ in inspecoes:
         s = math.sqrt(pbar * (1 - pbar) / n)
-        faixas[k] = (max(0.0, pbar - K_SIGMA * s), pbar + K_SIGMA * s)  # LIC negativo vira zero
+        # um LIC negativo vira zero
+        faixas[k] = (max(0.0, pbar - K_SIGMA * s), pbar + K_SIGMA * s)
     return pbar, faixas
 
 def fora_p(inspecoes, faixas):
-    return [k for k, n, d in inspecoes if not faixas[k][0] <= d / n <= faixas[k][1]]
+    return [k for k, n, d in inspecoes
+            if not faixas[k][0] <= d / n <= faixas[k][1]]
 
+```
+
+```{python}
+#| echo: true
 pbar, faixas = limites_p(inspecoes)
 print(f"p-barra = {pbar:.4%}  (média simples das frações: "
       f"{sum(d / n for k, n, d in inspecoes) / len(inspecoes):.4%})")
 for k in (5, 11, 14, 19):
     n, d = inspecoes[k - 1][1:]
-    print(f"dia {k}: n = {n}  p = {d / n:.4%}  LIC = {faixas[k][0]:.4%}  LSC = {faixas[k][1]:.4%}")
+    lic, lsc = faixas[k]
+    print(f"dia {k}: n = {n}  p = {d / n:.4%}  "
+          f"LIC = {lic:.4%}  LSC = {lsc:.4%}")
 print("dias além dos limites:", fora_p(inspecoes, faixas))
 
 pbar2, faixas2 = limites_p(inspecoes, excluir=(DIA_ESPECIAL,))
 print(f"revisado, sem o dia {DIA_ESPECIAL}: p-barra = {pbar2:.4%}")
 print("dias além dos limites revisados:", fora_p(inspecoes, faixas2))
+```
 
+```{python}
+#| echo: true
 # Gráfico c: uma amostra de 10 eixos por dia
-contagens = [int(r["defeitos"]) for r in ler("../dados/u3_defeitos.csv")]
+contagens = [int(r["defeitos"])
+             for r in ler("../dados/u3_defeitos.csv")]
 
 def limites_c(contagens, excluir=()):
-    usadas = [c for k, c in enumerate(contagens, start=1) if k not in excluir]
+    usadas = [c for k, c in enumerate(contagens, start=1)
+              if k not in excluir]
     cbar = sum(usadas) / len(usadas)
     s = math.sqrt(cbar)
     return cbar, max(0.0, cbar - K_SIGMA * s), cbar + K_SIGMA * s
 
 def fora_c(contagens, lic, lsc):
-    return [k for k, c in enumerate(contagens, start=1) if not lic <= c <= lsc]
+    return [k for k, c in enumerate(contagens, start=1)
+            if not lic <= c <= lsc]
 
 cbar, lic, lsc = limites_c(contagens)
 print(f"c-barra = {cbar:.3f}  LIC = {lic:.1f}  LSC = {lsc:.2f}")
 print("amostras além dos limites:", fora_c(contagens, lic, lsc))
 cbar2, lic2, lsc2 = limites_c(contagens, excluir=(AMOSTRA_ESPECIAL,))
-print(f"revisado, sem a amostra {AMOSTRA_ESPECIAL}: c-barra = {cbar2:.3f}  LSC = {lsc2:.2f}")
-print("amostras além dos limites revisados:", fora_c(contagens, lic2, lsc2))
+print(f"revisado, sem a amostra {AMOSTRA_ESPECIAL}: "
+      f"c-barra = {cbar2:.3f}  LSC = {lsc2:.2f}")
+print("amostras além dos limites revisados:",
+      fora_c(contagens, lic2, lsc2))
 ```
 
 Os valores coincidem com os dos Exemplos 1 a 3. O Python imprime os números com ponto decimal, e não com vírgula. As demais funções da unidade (as probabilidades exatas da binomial e da Poisson usadas na simulação e nas questões) estão em [cep/u3.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/u3.py); as regras de sequência, em [cep/u2.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/u2.py); e os gráficos, em [cep/figuras.py](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/blob/main/cep/figuras.py).
@@ -768,10 +805,10 @@ e) LIC = 0 e LSC = `{python} pp(q2_sem_n)`; o dia não dá sinal.
 
 **Questão 3.** Marina vai montar gráficos de controle para quatro registros da fábrica:
 
-I. o diâmetro de cinco eixos seguidos, a cada hora;
-II. o número de eixos reprovados na inspeção final, por dia, com `{python} n_min` a `{python} n_max` eixos inspecionados por dia;
-III. o número de riscos e marcas de ferramenta em amostras de `{python} NE` eixos, uma por dia;
-IV. o diâmetro de um eixo por lote da versão especial, um lote por vez.
+- **I.** o diâmetro de cinco eixos seguidos, a cada hora;
+- **II.** o número de eixos reprovados na inspeção final, por dia, com `{python} n_min` a `{python} n_max` eixos inspecionados por dia;
+- **III.** o número de riscos e marcas de ferramenta em amostras de `{python} NE` eixos, uma por dia;
+- **IV.** o diâmetro de um eixo por lote da versão especial, um lote por vez.
 
 Os gráficos adequados para I, II, III e IV são, respectivamente:
 
@@ -809,7 +846,7 @@ e) Como a amostra `{python} a_max.numero` ficou dentro dos limites, os `{python}
 
 ### Questões de autoestudo
 
-**Questão 1** (objetivos 1 e 4). *Resposta esperada:* (a) $n\bar{p}$ = `{python} N_PEQ` × `{python} fr(pr.pbar)` $\approx$ `{python} br(N_PEQ * pr.pbar, 2)`, muito abaixo de `{python} u3.NIST_MINIMO_NP`: a aproximação normal não vale, e a chance de a amostra não ter nenhum eixo defeituoso é de `{python} pp(zero5, 0)`. (b) LSC = `{python} fr(pr.pbar)` + 3 × $\sqrt{`{python} fr(pr.pbar)` \times `{python} fr(1 - pr.pbar)` / `{python} N_PEQ`}$ $\approx$ `{python} fr(l5.lsc)` (`{python} pp(l5.lsc, 1)`). Um eixo defeituoso em `{python} N_PEQ` dá `{python} pp(1 / N_PEQ, 0)`, abaixo do LSC; são necessários `{python} k5` eixos defeituosos (`{python} pp(k5 / N_PEQ, 0)`) para dar sinal. O LIC fica em zero. (c) Com tão poucos eixos, o gráfico quase só registra zeros e uns, e uma mudança como a do dia `{python} ESP` raramente produziria `{python} k5` defeituosos na mesma amostra: o gráfico perderia a capacidade de detectar a maioria dos problemas. A proposta não deve ser aceita; se for preciso reduzir a inspeção, as amostras devem ser grandes (dezenas ou centenas de eixos), ou a característica deve ser medida, quando possível, para usar um gráfico de variáveis. *Critérios:* cálculo de $n\bar{p}$ e comparação com o critério; LSC correto e contagem mínima para sinal; conclusão de que gráficos de atributos exigem amostras grandes.
+**Questão 1** (objetivos 1 e 4). *Resposta esperada:* (a) $n\bar{p}$ = `{python} N_PEQ` × `{python} fr(pr.pbar)` $\approx$ `{python} br(N_PEQ * pr.pbar, 2)`, muito abaixo de `{python} u3.NIST_MINIMO_NP`: a aproximação normal não vale, e a chance de a amostra não ter nenhum eixo defeituoso é de `{python} pp(zero5, 0)`. (b) LSC = `{python} fr(pr.pbar)` + 3 × $\sqrt{`{python} fm(pr.pbar)` \times `{python} fm(1 - pr.pbar)` / `{python} N_PEQ`}$ $\approx$ `{python} fr(l5.lsc)` (`{python} pp(l5.lsc, 1)`). Um eixo defeituoso em `{python} N_PEQ` dá `{python} pp(1 / N_PEQ, 0)`, abaixo do LSC; são necessários `{python} k5` eixos defeituosos (`{python} pp(k5 / N_PEQ, 0)`) para dar sinal. O LIC fica em zero. (c) Com tão poucos eixos, o gráfico quase só registra zeros e uns. Por amostra, um dia como o dia `{python} ESP` (`{python} pp(d14.p, 1)` defeituosos) só daria sinal em `{python} pp(q5_dia14, 0)` das amostras, e o processo estável daria alarme falso em `{python} pp(alarme_5, 1)`. Supondo `{python} N_HORA` amostras por dia (uma por hora, por exemplo), o dia `{python} ESP` apareceria em cerca de `{python} pp(pego_dia14, 0)` dos dias, mas só porque o custo é alto: cerca de `{python} pp(falso_dia, 0)` dos dias normais teriam algum alarme falso. É pouca detecção por amostra e muito alarme falso. A proposta não deve ser aceita; se for preciso reduzir a inspeção, as amostras devem ser grandes (dezenas ou centenas de eixos), ou a característica deve ser medida, quando possível, para usar um gráfico de variáveis. *Critérios:* cálculo de $n\bar{p}$ e comparação com o critério; LSC correto e contagem mínima para sinal; conclusão de que gráficos de atributos exigem amostras grandes.
 
 **Questão 2** (objetivos 2 e 5). *Resposta esperada:*
 
@@ -817,7 +854,8 @@ e) Como a amostra `{python} a_max.numero` ficou dentro dos limites, os `{python}
 #| output: asis
 for k in AUTO2:
     d, l = dias[k - 1], pr.do_dia(k)
-    lic = (f"{fr(pr.pbar)} $-$ {fr(3 * l.sigma)} $\\approx$ {fr(l.lic_bruto)}, negativo, portanto LIC = 0" if l.lic_bruto < 0
+    # the terms of a negative LIC get 5 decimals so that subtracting them gives the shown result to the last digit
+    lic = (f"{fr(pr.pbar, 5)} $-$ {fr(3 * l.sigma, 5)} $\\approx$ {fr(l.lic_bruto, 5)}, negativo, portanto LIC = 0" if l.lic_bruto < 0
            else f"LIC = {fr(pr.pbar)} $-$ {fr(3 * l.sigma)} $\\approx$ {fr(l.lic)} ({pp(l.lic)})")
     print(f"- Dia {k}: $\\hat{{p}}$ = {d.defeituosos} / {d.inspecionados} $\\approx$ {pp(d.p)}; desvio-padrão $\\approx$ {fr(l.sigma)}; "
           f"3 × {fr(l.sigma)} $\\approx$ {fr(3 * l.sigma)}; LSC = {fr(pr.pbar)} + {fr(3 * l.sigma)} $\\approx$ {fr(l.lsc)} ({pp(l.lsc)}); {lic}.")
@@ -837,7 +875,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - d) Incorreta. Inverte as duas contagens.
 - e) Incorreta. `{python} br(q1_c / 10, 1)` é o número de defeitos *por eixo*, a estatística do gráfico u. Como a amostra tem sempre `{python} NE` eixos, o gráfico c usa a contagem da amostra inteira.
 
-**Questão 2** (objetivo 2). **Resposta: c.** O desvio-padrão do dia é $\sqrt{`{python} fr(pr.pbar)` \times `{python} fr(1 - pr.pbar)` / `{python} Q2_N`}$ $\approx$ `{python} fr(q2.sigma)`, e 3 × `{python} fr(q2.sigma)` $\approx$ `{python} fr(3 * q2.sigma)`. LSC = `{python} fr(pr.pbar)` + `{python} fr(3 * q2.sigma)` $\approx$ `{python} pp(q2.lsc)`. O LIC calculado dá `{python} pp(q2.lic_bruto)`, negativo; portanto, LIC = 0. A fração do dia, `{python} pp(q2_p)`, fica abaixo do LSC: não há sinal.
+**Questão 2** (objetivo 2). **Resposta: c.** O desvio-padrão do dia é $\sqrt{`{python} fm(pr.pbar)` \times `{python} fm(1 - pr.pbar)` / `{python} Q2_N`}$ $\approx$ `{python} fr(q2.sigma)`, e 3 × `{python} fr(q2.sigma)` $\approx$ `{python} fr(3 * q2.sigma)`. LSC = `{python} fr(pr.pbar)` + `{python} fr(3 * q2.sigma)` $\approx$ `{python} pp(q2.lsc, 1)`. O LIC calculado dá `{python} pp(q2.lic_bruto)`, negativo; portanto, LIC = 0. A fração do dia, `{python} pp(q2_p)`, fica abaixo do LSC: não há sinal.
 
 - a) Incorreta. O LSC e a conclusão estão certos, mas um LIC negativo não tem sentido para uma fração; ele é substituído por zero.
 - b) Incorreta. Esses são os limites calculados com o tamanho médio, `{python} br(pr.nbar, 2)` eixos. Com só `{python} Q2_N` eixos, a fração do dia oscila mais, e os limites do próprio dia são mais largos. O atalho do $\bar{n}$ produz aqui um alarme falso: `{python} pp(q2_p)` passa de `{python} pp(q2_nbar.lsc)`, mas não de `{python} pp(q2.lsc)`.
@@ -865,7 +903,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 
 - a) Incorreta. Com o LIC em zero (o valor negativo é descartado), nenhuma contagem pode ficar abaixo dele: o gráfico não detecta reduções pela regra 1.
 - b) **Correta.**
-- c) Incorreta. `{python} a_max.defeitos` está abaixo do LSC. Com contagens pequenas, valores bem acima da média aparecem sem causa especial: com a média revisada, `{python} a_max.defeitos` defeitos ou mais ocorrem em `{python} pp(p_max, 1)` das amostras. Investigar esse ponto seria reagir a causas comuns.
+- c) Incorreta. `{python} a_max.defeitos` está abaixo do LSC. Com contagens pequenas, valores bem acima da média aparecem sem causa especial: com a média de `{python} br(c30.cbar, 2)` das `{python} M` amostras, `{python} a_max.defeitos` defeitos ou mais ocorrem em `{python} pp(p_max30, 1)` das amostras (e em `{python} pp(p_max, 1)` com a média revisada). Investigar esse ponto seria reagir a causas comuns.
 - d) Incorreta. Na Poisson, a *variância* é igual à média, e o desvio-padrão é $\sqrt{\bar{c}}$ $\approx$ `{python} br(c30.sigma, 2)`. Com $\bar{c} \pm 3\bar{c}$, o LSC iria para `{python} br(q5_lsc_errado, 2)` e o gráfico quase nunca daria sinal.
 - e) Incorreta. Um ponto dentro dos limites indica que o processo se comportou como de costume, e não que os eixos atendem ao cliente. A amostra pode ter defeitos que reprovam algum eixo.
 
@@ -875,7 +913,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - Um atributo informa menos que uma medição: os gráficos de atributos precisam de **amostras grandes**. Com `{python} N_PEQ` eixos e cerca de `{python} pp(pr.pbar, 0)` de defeituosos, a maioria das amostras não teria nenhum.
 - **Gráfico p** (fração defeituosa, binomial): $\bar{p}$ = total de defeituosos / total de inspecionados; limites $\bar{p} \pm 3\sqrt{\bar{p}(1-\bar{p})/n_i}$, **um par para cada amostra** quando $n$ varia, com o LIC em zero quando a conta dá negativa. Com $n$ constante, o gráfico np é equivalente.
 - **Gráfico c** (defeitos por unidade de inspeção de tamanho fixo, Poisson): limites $\bar{c} \pm 3\sqrt{\bar{c}}$, LIC em zero quando $\bar{c} < 9$. Quando o tamanho da unidade varia, usa-se o gráfico u.
-- A **aproximação normal** exige $n\bar{p}$ e $n(1-\bar{p})$ de pelo menos 5 e $\bar{c}$ de pelo menos 5. Abaixo disso, os alarmes falsos acima do LSC ficam mais frequentes que o previsto; as saídas são amostras maiores, limites de probabilidade ou transformações.
+- A **aproximação normal** exige $n\bar{p}$ e $n(1-\bar{p})$ de pelo menos 5 e $\bar{c}$ de pelo menos 5. Mesmo acima desse mínimo a assimetria aparece (no gráfico p da fábrica, `{python} pp(falso_p, 2)` de alarmes falsos acima do LSC, contra `{python} pp(normal1, 3)` no modelo normal), e abaixo dele piora: os alarmes falsos acima do LSC ficam ainda mais frequentes que o previsto. As saídas são amostras maiores, limites de probabilidade ou transformações.
 - A **regra 1** é a principal nos gráficos de atributos. Faixas que mudam com $n$ e distribuições assimétricas pedem cuidado com as regras 2 a 4.
 - Na Usinagem Horizonte, o **dia `{python} ESP`** (barras oxidadas) e a **amostra `{python} ESPC`** (pastilha lascada) foram causas especiais; retirados, os limites revisados ficaram em $\bar{p}$ = `{python} pp(pr.pbar)` e $\bar{c}$ = `{python} br(cr.cbar, 2)`.
 - **Estável não quer dizer bom:** um gráfico p sob controle em cerca de `{python} pp(pr.pbar, 0)` mostra um processo previsível que continua perdendo eixos. Reduzir essa fração exige mudar o processo.

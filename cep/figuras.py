@@ -466,7 +466,7 @@ def u2_imr():
     _base_zero(ax2, mr.max() * 1.15)
     ax2.yaxis.set_major_formatter(_virgula(3))
     ax2.legend(loc="upper left", fontsize=8.5)
-    ax2.set_xlabel("Lote (um por dia útil)")
+    ax2.set_xlabel("Lote (um por dia de produção)")
     ax2.set_xticks(range(1, len(x) + 1, 2))
     ax2.set_xlim(0.4, len(x) + 4.6)
     for ax in (ax1, ax2):
@@ -568,7 +568,7 @@ def u3_p():
     ax.step(k, lsc, where="mid", color=TINTA, lw=1.4, zorder=1, label="LSC de cada dia")
     ax.step(k, lic, where="mid", color=TINTA, lw=1.4, ls=(0, (5, 2)), zorder=1,
             label="LIC de cada dia (zero quando a conta dá negativo)")
-    ax.axhline(lim.pbar, color=TINTA_2, lw=1, zorder=1)
+    ax.hlines(lim.pbar, 0.4, len(dias) + 0.5, color=TINTA_2, lw=1, zorder=1)  # ends where its label starts
     ax.annotate(f"LC = {_u3_pct(lim.pbar, 2)}", xy=(len(dias) + 0.5, lim.pbar), xytext=(4, 0),
                 textcoords="offset points", ha="left", va="center", fontsize=8, color=TINTA,
                 annotation_clip=False)
@@ -578,7 +578,7 @@ def u3_p():
     for i in fora:
         ax.annotate(f"dia {i}", (i, p[i - 1]), xytext=(-12, 0), textcoords="offset points", fontsize=8.5,
                     color=TINTA, ha="right", va="center")
-    ax.set_xlabel("Dia de inspeção (um por dia útil)")
+    ax.set_xlabel("Dia de inspeção (um por dia de produção)")
     ax.set_ylabel("Eixos defeituosos (% dos inspecionados)")
     ax.set_xticks(range(1, len(dias) + 1, 2))
     ax.set_xlim(0.4, len(dias) + 4.6)
@@ -611,7 +611,7 @@ def u3_c():
                     fontsize=8.5, color=TINTA, ha="right", va="center")
     ax.annotate(f"o cálculo dá {br(lim.lic_bruto, 2)}: LIC = 0", xy=(0.4, 0), xytext=(4, 6),
                 textcoords="offset points", ha="left", va="bottom", fontsize=8, color=TINTA_2)
-    ax.set_xlabel("Amostra de 10 eixos (uma por dia útil)")
+    ax.set_xlabel("Amostra de 10 eixos (uma por dia de produção)")
     ax.set_ylabel("Defeitos na amostra")
     ax.set_xticks(range(1, len(amostras) + 1, 2))
     ax.set_xlim(0.4, len(amostras) + 4.6)

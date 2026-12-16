@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 from cep import datasets as D
 from cep import figuras as F
 from cep import u1, u2
-from cep.fmt import br, cerca, pct
+from cep.fmt import br, cerca, pct, saida_html
 
 LIE, LSE, NOM = D.LSL_MM, D.USL_MM, D.NOMINAL_MM
 n = D.U2_SUBGROUP_SIZE
@@ -96,7 +96,7 @@ arl_x_disp, arl_r_disp = u2.subgrupos_ate_sinal(p_x_disp), u2.subgrupos_ate_sina
 arl_x_calmo = u2.subgrupos_ate_sinal(u2.prob_xbar_fora(fase1))
 arl_r_calmo = u2.subgrupos_ate_sinal(u2.prob_r_fora(fase1))
 
-if "ojs_define" in globals():  # only defined when rendering HTML
+if saida_html():  # ojs_define prints a stray line in the PDF
     ojs_define(u2_centro=fase1.centro, u2_lic=fase1.lic, u2_lsc=fase1.lsc, u2_lic_r=fase1.lic_r,
                u2_lsc_r=fase1.lsc_r, u2_sigma=fase1.sigma, u2_sigma_media=fase1.sigma_media,
                u2_n=n, sim_subgrupos=SIM_SUBGRUPOS, sim_inicio=SIM_INICIO)
@@ -235,7 +235,7 @@ Com os `{python} K` subgrupos, a linha central sobe, porque passa a incluir os s
 
 ### Medições individuais: o gráfico I-MR
 
-Nem sempre é possível formar subgrupos. A Usinagem Horizonte também fabrica uma **versão especial do eixo**, em lotes pequenos, um lote por dia útil. Cada lote leva horas de *setup*, e as condições mudam de um lote para outro: medir cinco eixos do mesmo lote mostraria só a variação dentro do lote, e não a variação que interessa, de lote para lote. Por isso, Marina mede **um eixo por lote**. Os dados cobrem `{python} len(ind)` lotes, de `{python} data(ind[0])` a `{python} data(ind[-1])`.
+Nem sempre é possível formar subgrupos. A Usinagem Horizonte também fabrica uma **versão especial do eixo**, em lotes pequenos, um lote por dia de produção. Cada lote leva horas de *setup*, e as condições mudam de um lote para outro: medir cinco eixos do mesmo lote mostraria só a variação dentro do lote, e não a variação que interessa, de lote para lote. Por isso, Marina mede **um eixo por lote**. Os dados cobrem `{python} len(ind)` lotes, de `{python} data(ind[0])` a `{python} data(ind[-1])`.
 
 Com subgrupos de um item, não há amplitude dentro do subgrupo. A saída é usar a **amplitude móvel** de duas medições consecutivas:
 

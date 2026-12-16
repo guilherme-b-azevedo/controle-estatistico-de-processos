@@ -101,6 +101,8 @@ def test_poisson_figure_caption_and_alt(dados):
     assert sorted(dois_maiores) == [3, 4] and "máximo em três e quatro defeitos" in alt
     assert "de zero a cerca de quinze" in alt and pmf[15] > 0
     assert "perto de dez defeitos" in alt and round(cr.lsc) == 10 and pmf[10] > 0, "small bars still remain to the right of the UCL"
+    assert "só se vê uma barra muito pequena, em dez defeitos" in alt
+    assert pmf[10] < 0.01 * 1 and pmf[11] < pmf[10] / 2, "to the right of the UCL one tiny bar at 10 and nothing visible after it"
     assert "avança para valores negativos à esquerda" in alt and cr.cbar - 3 * cr.sigma < 0
 
 
@@ -252,7 +254,12 @@ def test_planilha_section_names_what_the_workbook_has():
 def test_the_box_for_programmers_runs_with_the_standard_library_and_matches_cep_u3(dados):
     dias, amostras, p25, pr, c30, cr = dados
     caixa = TEXTO[TEXTO.index("## Para quem programa: os cálculos"):TEXTO.index("## Questões de autoestudo")]
-    codigo = re.search(r"```\{python\}\n#\| echo: true\n(.*?)```", caixa, re.S).group(1)
+    blocos = re.findall(r"```\{python\}\n#\| echo: true\n(.*?)```", caixa, re.S)
+    # a listing taller than a page loses its tail in the PDF, so the box is split in cells that fit in a page
+    assert len(blocos) == 3 and all(b.count("\n") <= 36 for b in blocos)
+    codigo = "\n".join(blocos)
+    # in the PDF a code line longer than about 76 characters crosses the border of the box (Unit 2's longest has 74); the limit is set a little under that
+    assert [l for l in codigo.splitlines() if len(l) > 72] == []
     imports = {n.names[0].name for n in ast.walk(ast.parse(codigo)) if isinstance(n, ast.Import)}
     assert imports == {"csv", "math"} and not [n for n in ast.walk(ast.parse(codigo)) if isinstance(n, ast.ImportFrom)]
     # the box must not rebind names the rest of the page uses (they share one namespace when rendered)
@@ -399,3 +406,84 @@ def test_pdf_note_and_help_text_of_the_simulation_section():
     assert html.count("::: {.content-visible when-format=\"html\"}") == 1
     assert "limites revisados" in html and "regra 1" in html
     assert "(o controle acima é ignorado)" in html or "o controle acima é ignorado" in html
+
+
+# --- decimal commas inside math ---------------------------------------------------------------
+
+
+def _texto_calculado(monkeypatch) -> str:
+    """The page as Markdown, with every inline ``{python}`` expression and ``output: asis`` cell evaluated.
+
+    Figures are stubbed (matplotlib is a site dependency, and these tests also run without it).
+    """
+    import contextlib
+    import io
+    import types
+
+    matplotlib = types.ModuleType("matplotlib")
+    plt = types.ModuleType("matplotlib.pyplot")
+    matplotlib.pyplot = plt
+    figuras = types.ModuleType("cep.figuras")
+    for nome in ("u3_p", "u3_c", "u3_poisson"):
+        setattr(figuras, nome, lambda: None)
+    monkeypatch.setitem(sys.modules, "matplotlib", matplotlib)
+    monkeypatch.setitem(sys.modules, "matplotlib.pyplot", plt)
+    monkeypatch.setitem(sys.modules, "cep.figuras", figuras)
+    monkeypatch.setattr("cep.figuras", figuras, raising=False)
+    celulas = list(re.finditer(r"```\{python\}\n(.*?)```", TEXTO, re.S))
+    ns: dict = {}
+    exec(celulas[0].group(1), ns)
+    saida, pos = [], 0
+    for m in celulas:
+        saida.append(TEXTO[pos:m.start()])
+        corpo = m.group(1)
+        if m is not celulas[0] and "#| output: asis" in corpo:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                exec(corpo, ns)
+            saida.append(buf.getvalue())
+        pos = m.end()
+    saida.append(TEXTO[pos:])
+    texto = re.sub(r"```.*?```", "", "".join(saida), flags=re.S)  # the other code blocks (OJS, the box) are not prose
+    return re.sub(r"`\{python\} ([^`]+)`", lambda mm: str(eval(mm.group(1), ns)), texto)
+
+
+def test_no_unbraced_decimal_comma_inside_math(monkeypatch):
+    """In TeX math a bare comma is punctuation: ``0,0406`` renders as ``0 0406`` or ``0, 0406``. Use ``0{,}0406``."""
+    texto = _texto_calculado(monkeypatch)
+    assert "{python}" not in texto
+    matematica = re.findall(r"\$\$.*?\$\$|\$[^$\n]+?\$", texto, re.S)
+    assert len(matematica) > 200
+    assert any("{,}" in m for m in matematica), "numbers placed in math are braced"
+    ruins = [m for m in matematica if re.search(r"\d,\s?\d", m)]
+    assert not ruins, ruins[:5]
+
+
+def test_bm_and_fm_helpers_brace_the_comma():
+    setup = re.search(r"```\{python\}\n(.*?)```", TEXTO, re.S).group(1)
+    assert 'return br(v, d).replace(",", "{,}")' in setup
+
+
+def test_dates_are_production_days_not_weekdays():
+    """DECISIONS 19: the data include holidays (lot 13 is Good Friday), so nothing says "dia útil"."""
+    for caminho in (RAIZ / "cep" / "figuras.py", RAIZ / "cep" / "planilhas.py", RAIZ / "cep" / "u3.py",
+                    *sorted((RAIZ / "unidades").glob("0[123]-*.qmd"))):
+        assert not re.search(r"dias? úte", caminho.read_text(encoding="utf-8"), re.I), caminho.name
+    assert 'set_xlabel("Dia de inspeção (um por dia de produção)")' in (RAIZ / "cep" / "figuras.py").read_text(encoding="utf-8")
+
+
+def test_simulation_hides_the_grey_band_when_nothing_changes():
+    assert TEXTO.count("Plot.rect(semMudanca ? [] : [{x1: inicio - 0.5") == 2  # p and c charts
+
+
+def test_objective_question_3_lists_the_four_records_one_per_line():
+    q = TEXTO[TEXTO.index("**Questão 3.** Marina vai montar gráficos"):TEXTO.index("Os gráficos adequados para I, II")]
+    linhas = [l for l in q.splitlines() if l.strip()]
+    assert [l.split(" ")[1] for l in linhas[1:]] == ["**I.**", "**II.**", "**III.**", "**IV.**"] and linhas[1].startswith("- ")
+    assert "\n\n- **I.**" in q  # a blank line before the list, or markdown joins it to the lead-in
+
+
+def test_self_study_1c_key_compares_per_sample_and_counts_false_alarms():
+    chave = TEXTO[TEXTO.index("**Questão 1** (objetivos 1 e 4)"):]
+    chave = chave[:chave.index("**Questão 2**")]
+    assert "Por amostra" in chave and "alarme falso" in chave and "N_HORA" in chave and "A proposta não deve ser aceita" in chave
