@@ -155,8 +155,10 @@ def test_the_unit_mentions_the_workload_and_questions():
     assert len(re.findall(r"^\*\*Questão \d[ .(]", TEXTO[TEXTO.index("## Questões objetivas"):TEXTO.index("## Gabarito")], re.M)) == 5
 
 
-def test_verificar_markers_are_kept():
-    assert "[VERIFICAR]" in TEXTO
+def test_no_unverified_book_citations():
+    # The course owner does not have Montgomery: no section or page of it may be cited.
+    assert "[VERIFICAR]" not in TEXTO
+    assert not re.search(r"MONTGOMERY, 2013,", TEXTO[:TEXTO.index("## Referências")].replace("MONTGOMERY, 2013)", ""))
 
 
 # --- the simulation: JavaScript logic checked in Node --------------------------------------
@@ -245,7 +247,7 @@ def u1_dentro_de_3_sigmas():
 def test_constants_table_caption_cites_nist_only_for_a2_and_d3():
     cap = TEXTO[TEXTO.index("Constantes para gráficos X̄-R"):TEXTO.index("{{#tbl-u2-constantes}}")]
     assert "NIST/SEMATECH (2012, seção 6.3.2.1) confere $A_2$ e $D_3$" in cap and "br(u2.D4_NIST, 3)" in cap
-    assert "MONTGOMERY, 2013, apêndice VI [VERIFICAR]" in cap
+    assert "[VERIFICAR]" not in cap and "MONTGOMERY" not in cap
     assert u2.D4_NIST == 2.115 and u2.D4 == 2.114
 
 
@@ -260,7 +262,7 @@ def test_review_wording():
     assert "sob controle" in TEXTO and "como o turno B da Unidade 1" not in TEXTO
     assert "Para responder, consulte o diário de bordo" in TEXTO and "Ajude a resposta" not in TEXTO
     assert "um lote por dia útil" in TEXTO and "5 eixos" not in TEXTO.replace("# subgrupos de 5 eixos", "")
-    assert "seção 5.3.6 [VERIFICAR]" in TEXTO
+    assert "seção 5.3.6" not in TEXTO
     assert r"\hat{\sigma}/\sqrt{n} \approx A_2\bar{R}/3" in TEXTO
     assert "tests/test_u2_simulacao.py" not in TEXTO and "tests/test_u2_texto.py" in TEXTO
 

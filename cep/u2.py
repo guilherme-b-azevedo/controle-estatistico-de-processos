@@ -32,8 +32,8 @@ ARQUIVO_INDIVIDUAIS = D.DATA_DIR / "u2_individuais.csv"
 # The unit uses subgroups of n = 5 (X-bar/R chart) and a moving range of 2 (I-MR chart),
 # so only those two sample sizes are tabulated.
 #
-# n = 5. Montgomery, Introduction to Statistical Quality Control, 7th ed. (Wiley, 2013),
-# Appendix VI (A2, D3, D4, d2) [VERIFICAR page]. NIST/SEMATECH e-Handbook of Statistical
+# n = 5. Values as in the usual tables (Montgomery, 7th ed., Appendix VI; not checked
+# against the book, which the course owner does not have). NIST/SEMATECH e-Handbook of Statistical
 # Methods, section 6.3.2.1, tabulates A2 = 0.577 and D3 = 0, and prints D4 = 2.115.
 # D4 = 1 + 3 d3/d2 with the unrounded d2 = 2.32593 and d3 = 0.86408 is 2.1145: the table
 # value depends on how it is rounded. The unit follows the Montgomery-style table, D4 = 2.114
@@ -41,7 +41,7 @@ ARQUIVO_INDIVIDUAIS = D.DATA_DIR / "u2_individuais.csv"
 A2, D3, D4, D2 = 0.577, 0.0, 2.114, 2.326
 N_SUBGRUPO = 5
 # n = 2, moving range of two consecutive values. NIST/SEMATECH 6.3.2.1 (D4 = 3.267) and
-# 6.3.2.2 (d2 = 1.128); Montgomery 7th ed., Appendix VI [VERIFICAR page]. The unrounded
+# 6.3.2.2 (d2 = 1.128). The unrounded
 # D4 = 1 + 3 d3/d2 is 3.2665, between 3.266 and 3.267; the tables print 3.267.
 D2_MR, D4_MR, D3_MR = 1.128, 3.267, 0.0
 # 3 / d2 for n = 2, rounded to two decimals as in the usual tables (3 / 1.128 = 2.6596).

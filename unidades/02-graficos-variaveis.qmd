@@ -147,7 +147,7 @@ Por que cinco eixos *consecutivos*, e não cinco eixos espalhados ao longo da ho
 F.u2_subgrupos(); plt.show()
 ```
 
-Um **subgrupo racional** é formado de modo que as causas especiais, se existirem, apareçam *entre* os subgrupos, e não *dentro* deles (MONTGOMERY, 2013, seção 5.3.4 [VERIFICAR]). Os limites de controle são calculados a partir da variação dentro dos subgrupos. Se o subgrupo misturar eixos de horas diferentes, ou de tornos diferentes, essa variação fica artificialmente grande, os limites se alargam e o gráfico perde a capacidade de detectar mudanças.
+Um **subgrupo racional** é formado de modo que as causas especiais, se existirem, apareçam *entre* os subgrupos, e não *dentro* deles, conceito introduzido por Shewhart (1931). Os limites de controle são calculados a partir da variação dentro dos subgrupos. Se o subgrupo misturar eixos de horas diferentes, ou de tornos diferentes, essa variação fica artificialmente grande, os limites se alargam e o gráfico perde a capacidade de detectar mudanças.
 
 ::: {.callout-tip}
 ## Quantos eixos por subgrupo, e com que frequência?
@@ -189,7 +189,7 @@ print(f"| $D_3$ | {br(u2.D3, 0)} | limite inferior do gráfico R |")
 print(f"| $D_4$ | {br(u2.D4, 3)} | limite superior do gráfico R |")
 print(f"| $d_2$ | {br(u2.D2, 3)} | estimativa de $\\sigma$ a partir de $\\bar{{R}}$ |")
 print()
-print(f": Constantes para gráficos X̄-R com subgrupos de cinco itens (MONTGOMERY, 2013, apêndice VI [VERIFICAR]). O NIST/SEMATECH (2012, seção 6.3.2.1) confere $A_2$ e $D_3$ e imprime $D_4$ = {br(u2.D4_NIST, 3)}. {{#tbl-u2-constantes}}")
+print(f": Constantes para gráficos X̄-R com subgrupos de cinco itens (calculadas a partir da distribuição normal; $d_2$ e $D_4$ foram recalculados numericamente nos testes do curso). O NIST/SEMATECH (2012, seção 6.3.2.1) confere $A_2$ e $D_3$ e imprime $D_4$ = {br(u2.D4_NIST, 3)}. {{#tbl-u2-constantes}}")
 ```
 
 Com $n \le 6$, $D_3$ = 0: o limite inferior do gráfico R fica em zero, porque uma amplitude não pode ser negativa.
@@ -217,7 +217,7 @@ Leia sempre os dois gráficos, e comece pelo R: se a dispersão não estiver est
 
 ### Fase I e Fase II
 
-O uso de um gráfico de controle tem duas fases (MONTGOMERY, 2013, seção 5.3.7 [VERIFICAR]). Na **Fase I**, analisa-se um conjunto de dados já coletados para verificar se o processo estava estável e, se estava, calcular os limites. Na **Fase II**, esses limites ficam fixos e cada novo subgrupo é comparado com eles, para detectar mudanças o quanto antes. Os limites só fazem sentido se o período da Fase I for livre de causas especiais. Em geral, recomenda-se usar de 20 a 25 subgrupos na Fase I (MONTGOMERY, 2013 [VERIFICAR]); Marina começou com `{python} BASE` para não atrasar o monitoramento e combinou com Rafael de revisar os limites quando tivesse mais dados de um período estável.
+O uso de um gráfico de controle tem duas fases. Na **Fase I**, analisa-se um conjunto de dados já coletados para verificar se o processo estava estável e, se estava, calcular os limites. Na **Fase II**, esses limites ficam fixos e cada novo subgrupo é comparado com eles, para detectar mudanças o quanto antes. Os limites só fazem sentido se o período da Fase I for livre de causas especiais. Uma regra prática clássica, de Shewhart, pede pelo menos 25 subgrupos sob controle (NIST/SEMATECH, 2012, seção 6.3.2), e limites calculados com poucos dados podem se comportar de modo bem diferente do esperado; Marina começou com `{python} BASE` para não atrasar o monitoramento e combinou com Rafael de revisar os limites quando tivesse mais dados de um período estável.
 
 O que teria acontecido se ela calculasse os limites com todos os `{python} K` subgrupos, incluindo os que vieram depois da mudança? A @tbl-u2-fases compara as duas escolhas.
 
@@ -241,7 +241,7 @@ Com subgrupos de um item, não há amplitude dentro do subgrupo. A saída é usa
 
 $$MR_i = |x_i - x_{i-1}|, \qquad i = 2, 3, \ldots, m$$
 
-Com $m$ medições, há $m - 1$ amplitudes móveis. O **gráfico I-MR** também é um par: o gráfico **I** (de *individuals*, valores individuais) mostra cada medição, e o gráfico **MR** (de *moving range*, amplitude móvel) mostra as amplitudes móveis. Cada amplitude móvel funciona como a amplitude de um subgrupo de dois itens; por isso, entram as constantes de $n$ = 2: $d_2$ = `{python} br(u2.D2_MR, 3)` e $D_4$ = `{python} br(u2.D4_MR, 3)` (NIST/SEMATECH, 2012, seções 6.3.2.1 e 6.3.2.2; MONTGOMERY, 2013, seção 6.4 [VERIFICAR]).
+Com $m$ medições, há $m - 1$ amplitudes móveis. O **gráfico I-MR** também é um par: o gráfico **I** (de *individuals*, valores individuais) mostra cada medição, e o gráfico **MR** (de *moving range*, amplitude móvel) mostra as amplitudes móveis. Cada amplitude móvel funciona como a amplitude de um subgrupo de dois itens; por isso, entram as constantes de $n$ = 2: $d_2$ = `{python} br(u2.D2_MR, 3)` e $D_4$ = `{python} br(u2.D4_MR, 3)` (NIST/SEMATECH, 2012, seções 6.3.2.1 e 6.3.2.2).
 
 $$\hat{\sigma} = \frac{\overline{MR}}{d_2} = \frac{\overline{MR}}{1{,}128}$$
 
@@ -264,14 +264,14 @@ Por isso, o gráfico MR acrescenta pouco ao gráfico I e deve ser lido com cuida
 
 ::: {.callout-note}
 ## Dois cuidados com o gráfico I
-**Normalidade.** A média de cinco eixos tende a seguir a distribuição normal mesmo quando os eixos individuais não seguem; o valor individual, não. Se a distribuição do diâmetro for assimétrica, o gráfico I dará mais alarmes falsos de um lado do que o esperado. Olhe o histograma antes de confiar nos limites (MONTGOMERY, 2013, seção 6.4 [VERIFICAR]). **Autocorrelação.** Se cada medição depender da anterior, como acontece quando a temperatura do torno ou o desgaste da ferramenta mudam devagar, as amplitudes móveis ficam pequenas, $\hat{\sigma}$ é subestimado e os limites ficam estreitos demais, com alarmes falsos em série (MONTGOMERY, 2013 [VERIFICAR]).
+**Normalidade.** A média de cinco eixos tende a seguir a distribuição normal mesmo quando os eixos individuais não seguem; o valor individual, não. Se a distribuição do diâmetro for assimétrica, o gráfico I dará mais alarmes falsos de um lado do que o esperado. Olhe o histograma antes de confiar nos limites; o NIST/SEMATECH (2012, seção 6.3.1) mostra, para uma distribuição assimétrica, como o limite de 3 desvios-padrão deixa de valer. **Autocorrelação.** Se cada medição depender da anterior, como acontece quando a temperatura do torno ou o desgaste da ferramenta mudam devagar, as amplitudes móveis ficam pequenas, $\hat{\sigma}$ é subestimado e os limites ficam estreitos demais, com alarmes falsos em série.
 :::
 
 ### Lendo os gráficos: quando o processo dá sinal
 
 O sinal mais forte é o que já usamos: **um ponto além de um dos limites de controle**. É a regra 1, e a única que se aplica a todos os gráficos desta unidade. Ela tem uma limitação. Depois do subgrupo `{python} s19.numero`, a média do processo ficou cerca de `{python} mm(desloc, 3)` mm acima da linha central, e mesmo assim os subgrupos `{python} s19.numero + 1` a `{python} s19.numero + 3` ficaram dentro dos limites. Uma mudança moderada na média pode levar vários subgrupos para produzir um ponto fora.
 
-Para detectar mudanças assim mais cedo, usam-se **regras de sequência**, que procuram padrões improváveis sob causas comuns. As mais conhecidas são as da Western Electric (NIST/SEMATECH, 2012, seção 6.3.2; MONTGOMERY, 2013, seção 5.3.6 [VERIFICAR]). Além da regra 1, há um sinal quando:
+Para detectar mudanças assim mais cedo, usam-se **regras de sequência**, que procuram padrões improváveis sob causas comuns. As mais conhecidas são as da Western Electric (NIST/SEMATECH, 2012, seção 6.3.2). Além da regra 1, há um sinal quando:
 
 2. **dois de três** pontos consecutivos ficam além de 2 desvios-padrão da linha central, do mesmo lado;
 3. **quatro de cinco** pontos consecutivos ficam além de 1 desvio-padrão da linha central, do mesmo lado;
