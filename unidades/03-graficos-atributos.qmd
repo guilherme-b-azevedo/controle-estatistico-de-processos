@@ -6,6 +6,7 @@ import statistics
 from datetime import datetime
 
 import matplotlib.pyplot as plt
+from IPython.display import Markdown
 
 from cep import datasets as D
 from cep import figuras as F
@@ -137,6 +138,11 @@ def fm(v, d=4):
     """Like fr(), for a number inside $...$."""
     return bm(v, d)
 
+def raiz_pq(p, n):
+    """The whole span $\\sqrt{p(1-p)/n}$ as Markdown. Quarto escapes the braces of {,} in the output of an
+    inline expression that sits inside $...$, so the math is returned as one Markdown object instead."""
+    return Markdown(f"$\\sqrt{{{bm(p, 4)} \\times {bm(1 - p, 4)} / {n}}}$")
+
 def nums(lst):
     """[1, 15, 19, 22] -> '1, 15, 19 e 22'."""
     s = [str(i) for i in lst]
@@ -168,7 +174,7 @@ N_HORA = 8
 q5_dia14 = u3.prob_binomial_acima(N_PEQ, d14.p, l5.lsc)  # P(a sample of 5 signals) when the fraction is that of day 14
 pego_dia14 = 1 - (1 - q5_dia14) ** N_HORA  # P(at least one of the day's samples signals)
 falso_dia = 1 - (1 - alarme_5) ** N_HORA  # the same on a normal day: at least one false alarm
-assert q5_dia14 < 0.2 and 0.5 < pego_dia14 < 0.8 and 0.1 < falso_dia < 0.2, "self-study 1(c) wording: little detection, much false alarm"
+assert alarme_5 / alarme_normal > 5 and q5_dia14 < 0.2 and 0.5 < pego_dia14 < 0.8 and 0.1 < falso_dia < 0.2, "self-study 1(c) wording: little detection, much false alarm"
 # "Para explorar" 3: the c chart, mean of 8 defects a sample after the change
 q_c = u3.prob_sinal_c(cr.cbar, SIM_C_DEPOIS)
 assert abs(u3.prob_sinal_c(cr.cbar, cr.cbar) - falso_c) < 1e-12  # LIC = 0: only the upper limit counts
@@ -712,7 +718,10 @@ def ler(caminho):
 inspecoes = [(int(r["dia"]), int(r["inspecionados"]),
               int(r["defeituosos"]))
              for r in ler("../dados/u3_defeituosos.csv")]
+```
 
+```{python}
+#| echo: true
 def limites_p(inspecoes, excluir=()):
     """pbar e o LIC e o LSC de cada dia (limites variáveis)."""
     usados = [(n, d) for k, n, d in inspecoes if k not in excluir]
@@ -846,7 +855,7 @@ e) Como a amostra `{python} a_max.numero` ficou dentro dos limites, os `{python}
 
 ### Questões de autoestudo
 
-**Questão 1** (objetivos 1 e 4). *Resposta esperada:* (a) $n\bar{p}$ = `{python} N_PEQ` × `{python} fr(pr.pbar)` $\approx$ `{python} br(N_PEQ * pr.pbar, 2)`, muito abaixo de `{python} u3.NIST_MINIMO_NP`: a aproximação normal não vale, e a chance de a amostra não ter nenhum eixo defeituoso é de `{python} pp(zero5, 0)`. (b) LSC = `{python} fr(pr.pbar)` + 3 × $\sqrt{`{python} fm(pr.pbar)` \times `{python} fm(1 - pr.pbar)` / `{python} N_PEQ`}$ $\approx$ `{python} fr(l5.lsc)` (`{python} pp(l5.lsc, 1)`). Um eixo defeituoso em `{python} N_PEQ` dá `{python} pp(1 / N_PEQ, 0)`, abaixo do LSC; são necessários `{python} k5` eixos defeituosos (`{python} pp(k5 / N_PEQ, 0)`) para dar sinal. O LIC fica em zero. (c) Com tão poucos eixos, o gráfico quase só registra zeros e uns. Por amostra, um dia como o dia `{python} ESP` (`{python} pp(d14.p, 1)` defeituosos) só daria sinal em `{python} pp(q5_dia14, 0)` das amostras, e o processo estável daria alarme falso em `{python} pp(alarme_5, 1)`. Supondo `{python} N_HORA` amostras por dia (uma por hora, por exemplo), o dia `{python} ESP` apareceria em cerca de `{python} pp(pego_dia14, 0)` dos dias, mas só porque o custo é alto: cerca de `{python} pp(falso_dia, 0)` dos dias normais teriam algum alarme falso. É pouca detecção por amostra e muito alarme falso. A proposta não deve ser aceita; se for preciso reduzir a inspeção, as amostras devem ser grandes (dezenas ou centenas de eixos), ou a característica deve ser medida, quando possível, para usar um gráfico de variáveis. *Critérios:* cálculo de $n\bar{p}$ e comparação com o critério; LSC correto e contagem mínima para sinal; conclusão de que gráficos de atributos exigem amostras grandes.
+**Questão 1** (objetivos 1 e 4). *Resposta esperada:* (a) $n\bar{p}$ = `{python} N_PEQ` × `{python} fr(pr.pbar)` $\approx$ `{python} br(N_PEQ * pr.pbar, 2)`, muito abaixo de `{python} u3.NIST_MINIMO_NP`: a aproximação normal não vale, e a chance de a amostra não ter nenhum eixo defeituoso é de `{python} pp(zero5, 0)`. (b) LSC = `{python} fr(pr.pbar)` + 3 × `{python} raiz_pq(pr.pbar, N_PEQ)` $\approx$ `{python} fr(l5.lsc)` (`{python} pp(l5.lsc, 1)`). Um eixo defeituoso em `{python} N_PEQ` dá `{python} pp(1 / N_PEQ, 0)`, abaixo do LSC; são necessários `{python} k5` eixos defeituosos (`{python} pp(k5 / N_PEQ, 0)`) para dar sinal. O LIC fica em zero. (c) Com tão poucos eixos, o gráfico quase só registra zeros e uns. Por amostra, um dia como o dia `{python} ESP` (`{python} pp(d14.p, 1)` defeituosos) só daria sinal em `{python} pp(q5_dia14, 0)` das amostras, e o processo estável daria alarme falso em `{python} pp(alarme_5, 1)`. Supondo `{python} N_HORA` amostras por dia (uma por hora, por exemplo), um dia como o dia `{python} ESP` teria pelo menos um sinal em cerca de `{python} pp(pego_dia14, 0)` das vezes, mas a um custo alto: cerca de `{python} pp(falso_dia, 0)` dos dias normais teriam algum alarme falso. Os `{python} pp(alarme_5, 1)` de alarmes falsos por amostra são mais de `{python} int(alarme_5 / alarme_normal)` vezes os `{python} pp(alarme_normal, 2)` do modelo normal. A proposta não deve ser aceita; se for preciso reduzir a inspeção, as amostras devem ser grandes (dezenas ou centenas de eixos), ou a característica deve ser medida, quando possível, para usar um gráfico de variáveis. *Critérios:* cálculo de $n\bar{p}$ e comparação com o critério; LSC correto e contagem mínima para sinal; conclusão de que gráficos de atributos exigem amostras grandes.
 
 **Questão 2** (objetivos 2 e 5). *Resposta esperada:*
 
@@ -875,7 +884,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - d) Incorreta. Inverte as duas contagens.
 - e) Incorreta. `{python} br(q1_c / 10, 1)` é o número de defeitos *por eixo*, a estatística do gráfico u. Como a amostra tem sempre `{python} NE` eixos, o gráfico c usa a contagem da amostra inteira.
 
-**Questão 2** (objetivo 2). **Resposta: c.** O desvio-padrão do dia é $\sqrt{`{python} fm(pr.pbar)` \times `{python} fm(1 - pr.pbar)` / `{python} Q2_N`}$ $\approx$ `{python} fr(q2.sigma)`, e 3 × `{python} fr(q2.sigma)` $\approx$ `{python} fr(3 * q2.sigma)`. LSC = `{python} fr(pr.pbar)` + `{python} fr(3 * q2.sigma)` $\approx$ `{python} pp(q2.lsc, 1)`. O LIC calculado dá `{python} pp(q2.lic_bruto)`, negativo; portanto, LIC = 0. A fração do dia, `{python} pp(q2_p)`, fica abaixo do LSC: não há sinal.
+**Questão 2** (objetivo 2). **Resposta: c.** O desvio-padrão do dia é `{python} raiz_pq(pr.pbar, Q2_N)` $\approx$ `{python} fr(q2.sigma)`, e 3 × `{python} fr(q2.sigma)` $\approx$ `{python} fr(3 * q2.sigma)`. LSC = `{python} fr(pr.pbar)` + `{python} fr(3 * q2.sigma)` $\approx$ `{python} pp(q2.lsc, 1)`. O LIC calculado dá `{python} pp(q2.lic_bruto)`, negativo; portanto, LIC = 0. A fração do dia, `{python} pp(q2_p)`, fica abaixo do LSC: não há sinal.
 
 - a) Incorreta. O LSC e a conclusão estão certos, mas um LIC negativo não tem sentido para uma fração; ele é substituído por zero.
 - b) Incorreta. Esses são os limites calculados com o tamanho médio, `{python} br(pr.nbar, 2)` eixos. Com só `{python} Q2_N` eixos, a fração do dia oscila mais, e os limites do próprio dia são mais largos. O atalho do $\bar{n}$ produz aqui um alarme falso: `{python} pp(q2_p)` passa de `{python} pp(q2_nbar.lsc)`, mas não de `{python} pp(q2.lsc)`.
@@ -913,7 +922,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - Um atributo informa menos que uma medição: os gráficos de atributos precisam de **amostras grandes**. Com `{python} N_PEQ` eixos e cerca de `{python} pp(pr.pbar, 0)` de defeituosos, a maioria das amostras não teria nenhum.
 - **Gráfico p** (fração defeituosa, binomial): $\bar{p}$ = total de defeituosos / total de inspecionados; limites $\bar{p} \pm 3\sqrt{\bar{p}(1-\bar{p})/n_i}$, **um par para cada amostra** quando $n$ varia, com o LIC em zero quando a conta dá negativa. Com $n$ constante, o gráfico np é equivalente.
 - **Gráfico c** (defeitos por unidade de inspeção de tamanho fixo, Poisson): limites $\bar{c} \pm 3\sqrt{\bar{c}}$, LIC em zero quando $\bar{c} < 9$. Quando o tamanho da unidade varia, usa-se o gráfico u.
-- A **aproximação normal** exige $n\bar{p}$ e $n(1-\bar{p})$ de pelo menos 5 e $\bar{c}$ de pelo menos 5. Mesmo acima desse mínimo a assimetria aparece (no gráfico p da fábrica, `{python} pp(falso_p, 2)` de alarmes falsos acima do LSC, contra `{python} pp(normal1, 3)` no modelo normal), e abaixo dele piora: os alarmes falsos acima do LSC ficam ainda mais frequentes que o previsto. As saídas são amostras maiores, limites de probabilidade ou transformações.
+- A **aproximação normal** exige $n\bar{p}$ e $n(1-\bar{p})$ de pelo menos 5 e $\bar{c}$ de pelo menos 5. Mesmo acima desse mínimo, a assimetria aparece (no gráfico p da fábrica, `{python} pp(falso_p, 2)` de alarmes falsos acima do LSC, contra `{python} pp(normal1, 3)` no modelo normal), e abaixo dele piora: os alarmes falsos acima do LSC ficam ainda mais frequentes que o previsto. As saídas são amostras maiores, limites de probabilidade ou transformações.
 - A **regra 1** é a principal nos gráficos de atributos. Faixas que mudam com $n$ e distribuições assimétricas pedem cuidado com as regras 2 a 4.
 - Na Usinagem Horizonte, o **dia `{python} ESP`** (barras oxidadas) e a **amostra `{python} ESPC`** (pastilha lascada) foram causas especiais; retirados, os limites revisados ficaram em $\bar{p}$ = `{python} pp(pr.pbar)` e $\bar{c}$ = `{python} br(cr.cbar, 2)`.
 - **Estável não quer dizer bom:** um gráfico p sob controle em cerca de `{python} pp(pr.pbar, 0)` mostra um processo previsível que continua perdendo eixos. Reduzir essa fração exige mudar o processo.

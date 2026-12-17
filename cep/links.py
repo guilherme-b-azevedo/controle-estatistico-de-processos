@@ -9,7 +9,11 @@ network access:
   links resolve to a named destination other than the first page;
 - every absolute link to the published site (``book.site-url``), in the HTML
   and in the PDF, is checked against ``_book/``: the file it names will be served
-  after the next deploy.
+  after the next deploy;
+- every formula in the HTML pages: no escaped brace (backslash and brace) inside ``<span class="math ...">``.
+  Quarto escapes the braces of a ``{,}`` (decimal comma) that an inline
+  ``{python}`` expression puts inside ``$...$``, and the page then shows them
+  literally. The formula must be written whole by Python (``cep.fmt`` helpers).
 
 With ``--online``, it also requests every absolute URL (the published site and
 external pages) over HTTP. Run that after the GitHub Pages deploy; CI does it in
@@ -77,6 +81,12 @@ def ler_pagina(path: Path) -> _Pagina:
     return p
 
 
+def formulas_com_chave_escapada(html: str) -> list[str]:
+    """The formulas (``<span class="math ...">``) of a page that contain a literal ``\\{``."""
+    return [m.group(1)[:80] for m in re.finditer(r'<span class="math [^"]*">(.*?)</span>', html, re.S)
+            if "\\{" in m.group(1)]
+
+
 @dataclass
 class Relatorio:
     erros: list[str] = field(default_factory=list)
@@ -137,6 +147,8 @@ class Verificador:
             self.rel.erros.append(f"nenhuma página HTML em {self.book}; rode quarto render antes")
         for pagina in paginas:
             rel = pagina.relative_to(self.book).as_posix()
+            for formula in formulas_com_chave_escapada(pagina.read_text(encoding="utf-8")):
+                self.rel.erros.append(f"{rel}: fórmula com chave escapada (\\{{): {formula}")
             for link in self._pagina(pagina).links:
                 if link.startswith(ESQUEMAS_IGNORADOS) or link == "#":
                     continue

@@ -256,7 +256,7 @@ def test_the_box_for_programmers_runs_with_the_standard_library_and_matches_cep_
     caixa = TEXTO[TEXTO.index("## Para quem programa: os cálculos"):TEXTO.index("## Questões de autoestudo")]
     blocos = re.findall(r"```\{python\}\n#\| echo: true\n(.*?)```", caixa, re.S)
     # a listing taller than a page loses its tail in the PDF, so the box is split in cells that fit in a page
-    assert len(blocos) == 3 and all(b.count("\n") <= 36 for b in blocos)
+    assert len(blocos) == 4 and all(b.count("\n") <= 26 for b in blocos)
     codigo = "\n".join(blocos)
     # in the PDF a code line longer than about 76 characters crosses the border of the box (Unit 2's longest has 74); the limit is set a little under that
     assert [l for l in codigo.splitlines() if len(l) > 72] == []
@@ -459,9 +459,15 @@ def test_no_unbraced_decimal_comma_inside_math(monkeypatch):
     assert not ruins, ruins[:5]
 
 
-def test_bm_and_fm_helpers_brace_the_comma():
+def test_braced_numbers_are_never_inline_expressions():
+    """Quarto escapes the output of an inline ``{python}`` expression, so ``0{,}0406`` shows up as ``0\\{\\,\\}0406``
+    in the page. Braced numbers come from ``print`` in an asis cell or from a whole-span Markdown object
+    (``raiz_pq``); ``tests/test_links.py`` checks the rendered pages of every unit."""
     setup = re.search(r"```\{python\}\n(.*?)```", TEXTO, re.S).group(1)
     assert 'return br(v, d).replace(",", "{,}")' in setup
+    sem_codigo = re.sub(r"```.*?```", "", TEXTO, flags=re.S)
+    assert not re.findall(r"`\{python\} [^`]*\b[bf]m\(", sem_codigo)
+    assert len(re.findall(r"`\{python\} raiz_pq\(", sem_codigo)) == 2
 
 
 def test_dates_are_production_days_not_weekdays():
