@@ -637,7 +637,8 @@ O código abaixo usa apenas a biblioteca padrão do Python (módulos `csv` e `st
 import csv
 import statistics
 
-# Constantes das tabelas (NIST/SEMATECH, seções 6.3.2.1 e 6.3.2.2)
+# Constantes (NIST/SEMATECH, seções 6.3.2.1 e 6.3.2.2). D4 e d2 de
+# n = 5 foram recalculados (o NIST imprime D4 = 2,115).
 A2, D3, D4, D2 = 0.577, 0.0, 2.114, 2.326   # subgrupos de 5 eixos
 D2_MR, E2, D4_MR = 1.128, 2.66, 3.267       # amplitude móvel de 2
 FASE1 = 18  # subgrupos anteriores à mudança de média
@@ -811,7 +812,7 @@ As três médias estão entre `{python} mm(fase1.lic, 4)` mm e `{python} mm(fase
 - **Gráfico X̄-R:** LC = $\bar{\bar{x}}$, limites $\bar{\bar{x}} \pm A_2\bar{R}$; gráfico R com limites $D_3\bar{R}$ e $D_4\bar{R}$; $\hat{\sigma} = \bar{R}/d_2$. Leia primeiro o gráfico R.
 - **Fase I** calcula os limites com um período estável; **Fase II** monitora com os limites fixos. Limites calculados com dados contaminados escondem as causas especiais.
 - **Gráfico I-MR**, para um item por vez: limites $\bar{x} \pm 2{,}66\,\overline{MR}$ e $\text{LSC}_{MR} = 3{,}267\,\overline{MR}$. Um valor atípico gera dois sinais no gráfico MR. O gráfico I é sensível à falta de normalidade e à autocorrelação.
-- **Sinais:** um ponto além dos limites (regra 1); dois de três além de 2σ, quatro de cinco além de 1σ e oito seguidos do mesmo lado (regras 2 a 4). Mais regras detectam mudanças mais cedo, mas dão mais alarmes falsos.
+- **Sinais:** um ponto além dos limites (regra 1); dois de três além de $2\sigma$, quatro de cinco além de $1\sigma$ e oito seguidos do mesmo lado (regras 2 a 4). Mais regras detectam mudanças mais cedo, mas dão mais alarmes falsos.
 - Diante de um sinal, **procure a causa especial antes de ajustar**; sem sinal, não mexa no processo.
 - **Limites de controle não são limites de especificação.** Na Usinagem Horizonte, o subgrupo `{python} s19.numero` estava fora de controle com todos os eixos dentro da especificação; o lote `{python} L17["lote"]` estava fora dos dois.
 
