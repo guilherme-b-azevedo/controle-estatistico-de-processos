@@ -101,6 +101,6 @@ def test_the_rendered_course_has_no_escaped_brace_in_formulas():
     paginas = sorted((book / "unidades").glob("*.html"))
     if not paginas:
         pytest.skip("_book/ not rendered")
-    assert {p.name for p in paginas} >= {"01-variacao.html", "02-graficos-variaveis.html", "03-graficos-atributos.html"}
+    assert {p.name for p in paginas} >= {"01-variacao.html", "02-graficos-variaveis.html", "03-graficos-atributos.html", "04-capacidade.html"}
     ruins = {p.name: formulas_com_chave_escapada(p.read_text(encoding="utf-8")) for p in paginas}
     assert not {k: v for k, v in ruins.items() if v}
