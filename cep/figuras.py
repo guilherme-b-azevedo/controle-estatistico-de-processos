@@ -747,6 +747,7 @@ def u4_histograma():
     ax.xaxis.set_major_formatter(_virgula(2))
     ax.yaxis.set_major_locator(MultipleLocator(5))
     ax.grid(axis="x", visible=False)
-    ax.legend(loc="upper left", fontsize=8.5)
+    # below the axes: inside them it sits on top of the LIE line
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, fontsize=8.5, frameon=False)
     fig.tight_layout()
     return fig

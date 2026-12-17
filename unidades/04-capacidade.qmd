@@ -56,6 +56,7 @@ c_estudo = [a for a in amostras if a.data in dias_estudo]
 assert len(c_estudo) == 2 and amostras[c_estudo[-1].numero] is a23, "insert chipped the next day"
 lim_c = u3.limites_c(amostras, excluir=[D.U3_SPECIAL_SAMPLE])
 assert all(a.defeitos <= lim_c.lsc for a in c_estudo)
+assert [a.defeitos for a in c_estudo] == [3, 1]  # o texto escreve "defeitos" e "defeito"
 
 # --- uncertainty -----------------------------------------------------------------------------
 ic = u4.intervalo_cpk(cap.cpk, N)
@@ -217,7 +218,7 @@ As amplitudes ficam todas abaixo do LSC do gráfico R (`{python} mm(lim.lsc_r, 4
 
 Repare, porém, que a linha central, `{python} mm(lim.centro, 4)` mm, está acima da de março, `{python} mm(mar.centro, 4)` mm (Unidade 2). Não foi acaso. Depois de março, Rafael passou a orientar os operadores a corrigir o *offset* mirando um pouco acima do nominal, "por segurança": um eixo grande ainda pode ser usinado de novo, mas um eixo pequeno vira sucata. Marcados com os limites de março, os subgrupos de junho dariam sinal (o subgrupo `{python} regras_mar[1][0]` passaria do LSC, e a regra 4 acusaria uma longa sequência acima da linha central): o processo mudou de patamar, de propósito. Como o patamar novo é justamente o que a montadora quer avaliar, Marina calculou limites novos com os dados de junho.
 
-Nos mesmos dois dias, a amostra diária do gráfico c da Unidade 3 registrou `{python} c_estudo[0].defeitos` e `{python} c_estudo[1].defeitos` defeitos, valores habituais. A pastilha lascada da Unidade 3 só apareceria no dia seguinte, `{python} data(a23)`, e foi trocada no mesmo dia.
+Nos mesmos dois dias, a amostra diária do gráfico c da Unidade 3 registrou `{python} c_estudo[0].defeitos` defeitos e `{python} c_estudo[1].defeitos` defeito, valores habituais. A pastilha lascada da Unidade 3 só apareceria no dia seguinte, `{python} data(a23)`, e foi trocada no mesmo dia.
 
 ::: {.callout-important}
 ## Capacidade de um processo instável não existe
@@ -312,7 +313,7 @@ Com Cpk = `{python} ix(cap.cpk)`, o processo de junho **não atinge** o valor do
 
 Há duas maneiras de estimar o desvio-padrão num estudo como este, e elas respondem a perguntas um pouco diferentes:
 
-- **dentro dos subgrupos**, com $\hat{\sigma} = \bar{R}/d_2$, que mede só a variação de curto prazo, entre eixos feitos um logo após o outro;
+- **dentro dos subgrupos**, que mede só a variação de curto prazo, entre eixos feitos um logo após o outro. Aqui, a estimativa é $\hat{\sigma} = \bar{R}/d_2$; o Minitab, por padrão, usa o desvio-padrão agrupado dos subgrupos e oferece $\bar{R}$ como opção (MINITAB, c2026b);
 - **de todos os valores**, com o desvio-padrão amostral $s$ dos `{python} N` eixos (Unidade 1), que inclui também qualquer variação **entre** subgrupos.
 
 Neste curso, como em programas estatísticos como o Minitab, os índices calculados com $\bar{R}/d_2$ se chamam **Cp** e **Cpk**, e os calculados com $s$, com as mesmas fórmulas, **Pp** e **Ppk** (MINITAB, c2026a, c2026b). O Cpk indica o que o processo consegue fazer quando só atua a variação de curto prazo; o Ppk descreve a variação que de fato apareceu nos dados do estudo. Atenção aos nomes: o NIST/SEMATECH (2012, seção 6.1.6) escreve as estimativas de Cp e Cpk com $s$, e, na nomenclatura AIAG/VDA, que o próprio Minitab também oferece, um índice chamado Cpk (Cpk.Z) pode corresponder ao que aqui se chama Ppk (MINITAB, c2026a). Ao receber um índice de um fornecedor ou de um cliente, pergunte como o desvio-padrão foi estimado.
@@ -336,7 +337,7 @@ Com $n$ = `{python} N` e $\hat{C}_{pk}$ = `{python} ix(cap.cpk)`, o intervalo va
 
 ::: {.callout-note}
 ## Dois dias de produção
-Os `{python} N` eixos vieram de `{python} len(dias_estudo)` dias, com as mesmas barras, as mesmas pastilhas e o mesmo clima no galpão. Um estudo curto mostra só as fontes de variação que apareceram nesse período (MINITAB, c2026a). Lotes de barra diferentes, o desgaste das ferramentas ao longo de semanas ou a temperatura de outra estação podem alargar a dispersão. Por isso, Marina combinou com a montadora repetir o estudo com dados de mais dias de produção.
+Os `{python} N` eixos vieram de dois dias, com as mesmas barras, as mesmas pastilhas e o mesmo clima no galpão. Um estudo curto mostra só as fontes de variação que apareceram nesse período (MINITAB, c2026a). Lotes de barra diferentes, o desgaste das ferramentas ao longo de semanas ou a temperatura de outra estação podem alargar a dispersão. Por isso, Marina combinou com a montadora repetir o estudo com dados de mais dias de produção.
 :::
 
 ### Centralizar ou reduzir a variação?
@@ -413,7 +414,7 @@ print(f"$$\\begin{{aligned}}"
 
 *Acima do LSE.* $z$ = (`{python} mm(LSE)` $-$ `{python} mm(lim.centro, 4)`) / `{python} mm(lim.sigma, 5)` $\approx$ `{python} br(cap.z_acima, 2)` (repare que $z$ = 3 × $\hat{C}_{pu}$). Pela tabela da normal padrão, com $z$ arredondado para `{python} br(z_tab, 2)`, a fração é de cerca de `{python} br(ppm_tab / 1e6, 6)`, ou `{python} br(ppm_tab, 0)` ppm; no Excel em português, `{python} formula_z` dá o mesmo valor. Com $z$ sem arredondar, como faz a planilha da unidade, o resultado é `{python} br(cap.ppm_acima, 0)` ppm.
 
-*Abaixo do LIE.* $z$ = (`{python} mm(lim.centro, 4)` $-$ `{python} mm(LIE)`) / `{python} mm(lim.sigma, 5)` $\approx$ `{python} br(cap.z_abaixo, 2)`; a área abaixo de $-$`{python} br(cap.z_abaixo, 2)` é de cerca de `{python} br(cap.ppm_abaixo, 1)` ppm.
+*Abaixo do LIE.* $z$ = (`{python} mm(lim.centro, 4)` $-$ `{python} mm(LIE)`) / `{python} mm(lim.sigma, 5)` $\approx$ `{python} br(cap.z_abaixo, 2)`; a área abaixo de −`{python} br(cap.z_abaixo, 2)` é de cerca de `{python} br(cap.ppm_abaixo, 1)` ppm.
 
 *Total e eixos esperados.* Cerca de `{python} br(cap.ppm_total, 0)` ppm no total. Entre `{python} N` eixos, esperava-se `{python} N` × `{python} br(cap.ppm_total / 1e6, 6)` $\approx$ `{python} br(esperados, 2)` eixo fora.
 
@@ -474,6 +475,18 @@ viewof semente = Inputs.button("Sortear outras amostras", {value: 7, reduce: v =
 // pure-js: the next cells hold the logic that tests/test_u4_texto.py runs in Node and
 // compares with cep.u4 (normal tail areas, the indices, the Cpk estimated from draws, percentiles).
 cercaValor = v => v >= 100 ? Math.floor(v / 10 + 0.5) * 10 : v  // "about" values of 100 or more go to the nearest 10 (as cep.fmt.cerca)
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+cpkMostrado = v => Number(v.toFixed(2))  // the index as the readouts show it, with 2 decimals
+```
+
+```{ojs}
+//| echo: false
+// pure-js
+atendeContrato = (cpk, contrato) => cpkMostrado(cpk) >= cpkMostrado(contrato)  // compares what the reader sees
 ```
 
 ```{ojs}
@@ -601,8 +614,8 @@ amostra = {
 {
   const ppm = v => v < 0.05 ? "menos de 0,1" : v >= 100 ? `cerca de ${fmt(cercaValor(v), 0)}` : fmt(v, 1);
   const lado = teo.cpu <= teo.cpl ? "LSE" : "LIE";
-  const atende = teo.cpk >= u4_contrato;
-  const nota = !atende && teo.cp >= u4_contrato ? ", embora o Cp passe desse valor: o problema é a posição da média" : "";
+  const atende = atendeContrato(teo.cpk, u4_contrato);
+  const nota = !atende && atendeContrato(teo.cp, u4_contrato) ? ", embora o Cp passe desse valor: o problema é a posição da média" : "";
   return md`**Processo (valores verdadeiros):** Cp = **${fmt(teo.cp, 2)}**; Cpu = ${fmt(teo.cpu, 2)}; Cpl = ${fmt(teo.cpl, 2)}; Cpk = **${fmt(teo.cpk, 2)}** (limite mais próximo: ${lado}).  \n**Fora da especificação, modelo normal:** acima do LSE, ${ppm(teo.ppmAcima)} ppm; abaixo do LIE, ${ppm(teo.ppmAbaixo)} ppm; no total, ${ppm(teo.ppmTotal)} ppm.  \n**Contrato (Cpk de pelo menos ${fmt(u4_contrato, 2)}):** ${atende ? "atendido" : "não atendido"}${nota}.  \n**Esta amostra (${sim_k} subgrupos de ${u4_n} eixos):** Cpk estimado com R̄/d₂ = **${fmt(amostra.est.cpk, 2)}**; eixos fora da especificação: ${amostra.fora}.`;
 }
 ```
@@ -645,7 +658,7 @@ faixa = [percentil(estimativas, 0.025), percentil(estimativas, 0.975)]
 //| echo: false
 {
   const acima = estimativas.filter(v => v >= u4_contrato).length / estimativas.length;
-  const nota = teo.cpk < u4_contrato ? ", embora o Cpk verdadeiro esteja abaixo desse valor" : "";
+  const nota = !atendeContrato(teo.cpk, u4_contrato) && Math.round(acima * 100) > 0 ? ", embora o Cpk verdadeiro esteja abaixo desse valor" : "";
   return md`**${fmt(sim_estudos, 0)} estudos simulados de ${kSim} subgrupos (${kSim * u4_n} eixos):** Cpk verdadeiro = **${fmt(teo.cpk, 2)}**. A faixa cinza reúne 95% das estimativas: de **${fmt(faixa[0], 2)}** a **${fmt(faixa[1], 2)}** (mediana ${fmt(percentil(estimativas, 0.5), 2)}).  \n**Estudos com Cpk estimado de pelo menos ${fmt(u4_contrato, 2)}:** ${fmt(acima * 100, 0)}%${nota}. Cada sorteio varia um pouco em torno desses valores.`;
 }
 ```
@@ -669,9 +682,9 @@ Comece pela aba **Leia-me**, que descreve cada aba. Em **Parâmetros** ficam o v
 
 A aba **Capacidade** reúne os resultados da unidade: $\hat{\sigma}$ = $\bar{R}/d_2$ = `{python} mm(lim.sigma, 5)` mm e $s$ = `{python} mm(est.s, 5)` mm; Cp, Cpu, Cpl e Cpk (Cpk = `{python} ix(cap.cpk)`); Pp, Ppu, Ppl e Ppk (Ppk = `{python} ix(perf.cpk)`); a fração acima do LSE e abaixo do LIE, em ppm; o intervalo aproximado do Cpk, de `{python} ix(ic[0])` a `{python} ix(ic[1])`; e a comparação com o contrato. O $z$ da fração em ppm não é arredondado, como no Exemplo 2.
 
-A aba **E se** deixa você digitar uma média e um desvio-padrão (os valores iniciais são os do estudo) e mostra os índices e os ppm, sem mexer nos dados. Digite `{python} mm(NOM)` na média e veja o Cpk ficar igual ao Cp, como no Exemplo 4. A linha "Desvio-padrão máximo para o Cpk do contrato" mostra o desvio-padrão do Exemplo 4(b); digite esse valor no desvio-padrão, com a média do estudo, e o Cpk chega a `{python} ix(CONTRATO)`.
+A aba **E se** deixa você digitar uma média e um desvio-padrão (os valores iniciais são os do estudo) e mostra os índices e os ppm, sem mexer nos dados. Digite `{python} mm(NOM)` na média e veja o Cpk ficar igual ao Cp, como no Exemplo 4. A linha "Desvio-padrão máximo para o Cpk do contrato" mostra o desvio-padrão do Exemplo 4(b), arredondado para baixo na quinta casa decimal, para que o valor mostrado atenda ao contrato; volte a média para `{python} mm(lim.centro, 4)` (a média do estudo, com quatro casas), digite esse valor no desvio-padrão, e o Cpk chega a `{python} ix(CONTRATO)`.
 
-No Excel em português, as funções correspondentes são `SOMA` (totais), `MÉDIA` (média de cada subgrupo), `MÁXIMO` e `MÍNIMO` (amplitude e Cpk), `ABS` e `RAIZ` (descentramento e meia-largura do intervalo), `SE`, `OU` e `E` (marcação dos sinais), `CONT.NÚM` e `CONT.SE` (contagens), `DESVPAD.A` (desvio-padrão $s$), `DIST.NORMP.N` (fração em ppm) e `INV.NORMP.N` (o $z$ do intervalo).
+No Excel em português, as funções correspondentes são `SOMA` (totais), `MÉDIA` (média de cada subgrupo), `MÁXIMO` e `MÍNIMO` (amplitude e Cpk), `ARREDONDAR.PARA.BAIXO` (o desvio-padrão máximo da aba **E se**), `ABS` e `RAIZ` (descentramento e meia-largura do intervalo), `SE`, `OU` e `E` (marcação dos sinais), `CONT.NÚM` e `CONT.SE` (contagens), `DESVPAD.A` (desvio-padrão $s$), `DIST.NORMP.N` (fração em ppm) e `INV.NORMP.N` (o $z$ do intervalo).
 
 ::: {.callout-tip collapse="true"}
 ## Para quem programa: os cálculos da unidade em Python
@@ -683,8 +696,8 @@ import csv
 import math
 import statistics
 
-# fatores para subgrupos de 5 eixos
-# (NIST/SEMATECH, seção 6.3.2.1)
+# fatores para subgrupos de 5 eixos (A2: NIST/SEMATECH, seção
+# 6.3.2.1; d2 e D4 recalculados, o NIST imprime D4 = 2,115)
 fator_a2, fator_d2, fator_d4 = 0.577, 2.326, 2.114
 # especificação do diâmetro (mm)
 espec_inf, espec_sup, alvo = 24.950, 25.050, 25.000
@@ -763,6 +776,7 @@ print(f"Cpk entre {cpk - meia:.2f} e {cpk + meia:.2f}")
 # Exemplo 4: média no alvo e sigma para o Cpk do contrato
 cpk_alvo = tol / 2 / (3 * sigma_d)
 sigma_max = min(espec_sup - xbb, xbb - espec_inf) / (3 * cpk_contrato)
+sigma_max = math.floor(sigma_max * 1e5) / 1e5  # 5 casas, para baixo
 print(f"centrado: Cpk = {cpk_alvo:.2f}  "
       f"sigma máximo com a média atual = {sigma_max:.5f}")
 ```
@@ -832,7 +846,7 @@ e) O certo seria calcular os índices só com os subgrupos `{python} DESL` a `{p
 
 ### Questões de autoestudo
 
-**Questão 1** (objetivos 2, 3 e 5). *Resposta esperada:* (a) Cp = `{python} mm(TOL)` / (6 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cp)`; Cpu = (`{python} mm(LSE)` $-$ `{python} mm(T2_MEDIA)`) / (3 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cpu)`; Cpl = (`{python} mm(T2_MEDIA)` $-$ `{python} mm(LIE)`) / (3 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cpl)`; Cpk = `{python} ix(t2.cpk)`. (b) $z$ = (`{python} mm(LSE)` $-$ `{python} mm(T2_MEDIA)`) / `{python} mm(T2_SIGMA)` = `{python} br(t2.z_acima, 1)`; a área acima de `{python} br(t2.z_acima, 1)` é de cerca de `{python} pct(t2.fracao_acima, 1)`, ou cerca de `{python} br(t2.ppm_acima, 0)` ppm. (c) O Cp mede só a dispersão e ignora a posição; o torno 2 tem dispersão pequena, mas a média está a `{python} mm(T2_MEDIA - NOM)` mm do nominal, perto do LSE, e o Cpk de `{python} ix(t2.cpk)` mostra que cerca de `{python} pct(t2.fracao_acima, 1)` dos eixos sairiam grandes demais. O torno não está aprovado. A ação é centralizar a média: com $\mu$ = `{python} mm(NOM)` mm, o Cpk iria para `{python} ix(t2c.cpk)`, igual ao Cp, e a fração fora ficaria abaixo de 1 ppm (`{python} br(t2c.ppm_total, 2)` ppm). *Critérios:* quatro índices corretos; fração acima do LSE pelo modelo normal; argumento de que Cp não olha a média; recomendação de centralizar, com o efeito esperado.
+**Questão 1** (objetivos 2, 3 e 5). *Resposta esperada:* (a) Cp = `{python} mm(TOL)` / (6 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cp)`; Cpu = (`{python} mm(LSE)` $-$ `{python} mm(T2_MEDIA)`) / (3 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cpu)`; Cpl = (`{python} mm(T2_MEDIA)` $-$ `{python} mm(LIE)`) / (3 × `{python} mm(T2_SIGMA)`) $\approx$ `{python} ix(t2.cpl)`; Cpk = `{python} ix(t2.cpk)`. (b) $z$ = (`{python} mm(LSE)` $-$ `{python} mm(T2_MEDIA)`) / `{python} mm(T2_SIGMA)` = `{python} br(t2.z_acima, 1)`; a área acima de `{python} br(t2.z_acima, 1)` é de cerca de `{python} pct(t2.fracao_acima, 1)`, ou `{python} br(t2.ppm_acima, 0)` ppm. (c) O Cp mede só a dispersão e ignora a posição; o torno 2 tem dispersão pequena, mas a média está a `{python} mm(T2_MEDIA - NOM)` mm do nominal, perto do LSE, e o Cpk de `{python} ix(t2.cpk)` mostra que cerca de `{python} pct(t2.fracao_acima, 1)` dos eixos sairiam grandes demais. O torno não está aprovado. A ação é centralizar a média: com $\mu$ = `{python} mm(NOM)` mm, o Cpk iria para `{python} ix(t2c.cpk)`, igual ao Cp, e a fração fora ficaria abaixo de 1 ppm (`{python} br(t2c.ppm_total, 2)` ppm). *Critérios:* quatro índices corretos; fração acima do LSE pelo modelo normal; argumento de que Cp não olha a média; recomendação de centralizar, com o efeito esperado.
 
 **Questão 2** (objetivos 2 e 3). *Resposta esperada:* (a) Com um só limite (superior), usa-se só o $C_{pu}$ = (`{python} br(RA_LSE, 1)` $-$ `{python} br(RA_MEDIA, 1)`) / (3 × `{python} br(RA_S, 2)`) $\approx$ `{python} ix(ra_cpu)`. O Cp, que precisa dos dois limites, não se aplica, e o Cpk se reduz ao índice do único lado. (b) $z$ = (`{python} br(RA_LSE, 1)` $-$ `{python} br(RA_MEDIA, 1)`) / `{python} br(RA_S, 2)` $\approx$ `{python} br(ra_z, 2)`, e o modelo normal dá cerca de `{python} br(ra_ppm, 1)` ppm acima do limite. Mas a distribuição tem cauda longa justamente para o lado do limite: valores altos são mais frequentes que na normal, e a fração real pode ser bem maior que a calculada. O índice e o valor em ppm supõem normalidade. (c) O NIST/SEMATECH (2012, seção 6.1.6) cita transformar os dados para aproximá-los da normal (por exemplo, a transformação de Box-Cox) e usar índices próprios para distribuições não normais, como versões não paramétricas calculadas com percentis dos dados. *Critérios:* escolha do índice unilateral e cálculo; reconhecimento de que a cauda longa do lado do limite torna a estimativa otimista; ao menos uma alternativa citada.
 

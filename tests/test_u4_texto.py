@@ -276,7 +276,7 @@ def test_planilha_section_names_what_the_workbook_has():
               if isinstance(c.value, str) and c.value.startswith("=") for f in re.findall(r"([A-Za-z_][A-Za-z0-9_.]*)\(", c.value)}
     em_portugues = {"SUM": "SOMA", "AVERAGE": "MÉDIA", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "ABS": "ABS", "SQRT": "RAIZ", "IF": "SE",
                     "OR": "OU", "AND": "E", "COUNT": "CONT.NÚM", "COUNTIF": "CONT.SE", "_xlfn.STDEV.S": "DESVPAD.A",
-                    "_xlfn.NORM.S.DIST": "DIST.NORMP.N", "_xlfn.NORM.S.INV": "INV.NORMP.N"}
+                    "_xlfn.NORM.S.DIST": "DIST.NORMP.N", "_xlfn.NORM.S.INV": "INV.NORMP.N", "ROUNDDOWN": "ARREDONDAR.PARA.BAIXO"}
     assert usadas == set(em_portugues), usadas
     citadas = set(re.findall(r"`([A-ZÁÉÍÓÚ.]+)`", caixa))
     assert citadas == set(em_portugues.values()), citadas
@@ -338,8 +338,9 @@ def test_the_box_for_programmers_runs_with_the_standard_library_and_matches_cep_
     lo, hi = u4.intervalo_cpk(c.cpk, est.n)
     assert f"Cpk entre {lo:.2f} e {hi:.2f}" in saida
     cen = u4.indices(D.NOMINAL_MM, lim.sigma)
-    sigma_max = u4.sigma_para_cpk(lim.centro, u4.CPK_CONTRATO)
+    sigma_max = math.floor(u4.sigma_para_cpk(lim.centro, u4.CPK_CONTRATO) * 1e5) / 1e5
     assert f"centrado: Cpk = {cen.cpk:.2f}  sigma máximo com a média atual = {sigma_max:.5f}" in saida
+    assert u4.indices(lim.centro, sigma_max).cpk >= u4.CPK_CONTRATO  # the printed value meets the contract
     # the constants typed in the box are the ones of the module
     assert "0.577, 2.326, 2.114" in codigo and (u2.A2, u2.D2, u2.D4) == (0.577, 2.326, 2.114)
     assert "24.950, 25.050, 25.000" in codigo and "cpk_contrato = 1.33" in codigo
@@ -407,7 +408,7 @@ def _prelude() -> str:
 
 
 def test_simulation_pure_cells_exist():
-    assert [n for n, _ in _celulas_puras()] == ["cercaValor", "erfc", "phi", "indicesNormais", "cpkDeZ", "percentil"]
+    assert [n for n, _ in _celulas_puras()] == ["cercaValor", "cpkMostrado", "atendeContrato", "erfc", "phi", "indicesNormais", "cpkDeZ", "percentil"]
 
 
 def test_simulation_uses_only_values_the_setup_cell_defines():
@@ -469,6 +470,22 @@ def test_simulation_about_values_match_cep_fmt():
     js = _node(_prelude() + f"\nconsole.log(JSON.stringify({json.dumps(valores)}.map(cercaValor)));")
     for v, got in zip(valores, js):
         assert got == fmt.cerca_valor(v), v
+
+
+def test_simulation_compares_the_contract_with_the_value_the_reader_sees():
+    """Near 1,33 the readout shows 1,33; the verdict must agree with that (no '1,33' next to 'not met')."""
+    pares = [(1.3296, 1.33), (1.3251, 1.33), (1.3249, 1.33), (1.3304, 1.33), (1.2065, 1.33), (1.4169, 1.33), (1.33, 1.33)]
+    js = _node(_prelude() + f"\nconsole.log(JSON.stringify({json.dumps(pares)}.map(([c, k]) => [cpkMostrado(c), atendeContrato(c, k)])));")
+    for (c, k), (mostrado, atende) in zip(pares, js):
+        assert mostrado == pytest.approx(round(c, 2))
+        assert atende == (round(c, 2) >= round(k, 2)), (c, k)
+
+
+def test_simulation_notes_only_when_they_are_true():
+    """The 'embora' note of the second readout needs a share above zero and a contract shown as not met."""
+    assert "const nota = !atendeContrato(teo.cpk, u4_contrato) && Math.round(acima * 100) > 0 ?" in TEXTO
+    assert "const atende = atendeContrato(teo.cpk, u4_contrato);" in TEXTO
+    assert "teo.cpk >= u4_contrato" not in TEXTO and "teo.cpk < u4_contrato" not in TEXTO
 
 
 def test_simulation_starting_values_show_the_numbers_of_the_text(est):
