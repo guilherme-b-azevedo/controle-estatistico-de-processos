@@ -15,7 +15,7 @@ import numpy as np
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from cep import datasets as D
-from cep import u1, u2, u3
+from cep import u1, u2, u3, u4
 from cep.fmt import br, pct
 
 COR = {"A": "#257de0", "B": "#f47230"}
@@ -648,5 +648,105 @@ def u3_poisson():
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: _u3_pct(v, 0)))
     ax.grid(axis="x", visible=False)
     ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.85), fontsize=8.5)
+    fig.tight_layout()
+    return fig
+
+
+# --- Unit 4: process capability -------------------------------------------------------------
+# Control limits are solid lines in text ink and specification limits are dashed, as in Unit 2.
+
+
+def u4_xbar_r():
+    """Fig. u4-xbar-r: X-bar and R charts of the 25 capability-study subgroups, limits from all 25."""
+    est = u4.estudo(u4.carregar())
+    f, sub = est.lim, est.subgrupos
+    k = np.arange(1, len(sub) + 1)
+    xb, rr = np.array(est.medias), np.array(est.amplitudes)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8.6, 5.6), sharex=True, height_ratios=(3, 2))
+    ax1.plot(k, xb, color=TINTA_2, lw=1, zorder=2)
+    ax1.scatter(k, xb, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3)
+    alto, baixo = int(np.argmax(xb)) + 1, int(np.argmin(xb)) + 1
+    for i, deslocamento in ((alto, (-6, 6)), (baixo, (6, -12))):
+        ax1.annotate(f"subgrupo {i}", (i, xb[i - 1]), xytext=deslocamento, textcoords="offset points",
+                     fontsize=8.5, color=TINTA, ha="right" if i == alto else "left")
+    _linhas_controle(ax1, len(sub) + 0.5, [("LSC", f.lsc, "limite"), ("LC", f.centro, "centro"),
+                                           ("LIC", f.lic, "limite")])
+    ax1.set_ylabel("Média do subgrupo (mm)")
+    ax1.set_title("Gráfico X̄")
+    ax1.yaxis.set_major_formatter(_virgula(3))
+    ax2.plot(k, rr, color=TINTA_2, lw=1, zorder=2)
+    ax2.scatter(k, rr, s=26, color=COR["B"], edgecolor="white", linewidth=0.8, zorder=3)
+    _linhas_controle(ax2, len(sub) + 0.5, [("LSC", f.lsc_r, "limite"), ("LC", f.rbar, "centro"),
+                                           ("LIC", f.lic_r, "limite")])
+    ax2.set_ylabel("Amplitude (mm)")
+    ax2.set_title("Gráfico R")
+    _base_zero(ax2, f.lsc_r * 1.15)
+    ax2.yaxis.set_major_formatter(_virgula(3))
+    ax2.set_xlabel("Subgrupo (um por hora de produção)")
+    ax2.set_xticks(range(1, len(sub) + 1, 2))
+    ax2.set_xlim(0.4, len(sub) + 4.6)
+    for ax in (ax1, ax2):
+        ax.grid(axis="x", visible=False)
+    fig.tight_layout()
+    return fig
+
+
+def u4_cp_cpk():
+    """Fig. u4-cp-cpk: the same spread, centred on the nominal and at the study mean, against the specification."""
+    est = u4.estudo(u4.carregar())
+    sigma = est.lim.sigma
+    centrado, real = u4.indices(D.NOMINAL_MM, sigma), est.dentro
+    xx = np.linspace(24.90, 25.10, 800)
+    fig, axes = plt.subplots(1, 2, figsize=(8.6, 3.6), sharey=True)
+    for ax, ind, titulo, rotulo in (
+        (axes[0], centrado, "Centrado no nominal", f"Cp = Cpk = {br(centrado.cp, 2)}"),
+        (axes[1], real, "Média do estudo", f"Cp = {br(real.cp, 2)} · Cpk = {br(real.cpk, 2)}"),
+    ):
+        dens = np.exp(-0.5 * ((xx - ind.media) / sigma) ** 2) / (sigma * math.sqrt(2 * math.pi))
+        ax.axvspan(D.LSL_MM, D.USL_MM, color="#f2f2f2", zorder=0)
+        _limites_especificacao(ax, orient="v")
+        ax.fill_between(xx, dens, color=COR["A"], alpha=0.25, lw=0, zorder=2)
+        ax.plot(xx, dens, color=COR["A"], lw=2, zorder=3)
+        ax.axvline(ind.media, color=TINTA, lw=1.2, zorder=4)
+        ax.text(0.5, 0.97, rotulo, transform=ax.transAxes, ha="center", va="top", fontsize=9.5, color=TINTA, zorder=5,
+                bbox=dict(fc="white", ec="none", pad=1.5))
+        ax.set_title(titulo, pad=16)
+        ax.set_xlabel("Diâmetro (mm)")
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.grid(False)
+        ax.set_xlim(xx[0], xx[-1])
+        ax.xaxis.set_major_locator(MultipleLocator(0.05))
+        ax.xaxis.set_major_formatter(_virgula(2))
+        ax.set_ylim(0, dens.max() * 1.25)
+    fig.tight_layout()
+    return fig
+
+
+def u4_histograma():
+    """Fig. u4-histograma: the 125 diameters of the study, the normal curve (mean, Rbar/d2) and the specification."""
+    est = u4.estudo(u4.carregar())
+    x = np.array(u4.valores(list(est.subgrupos)))
+    largura = 0.005
+    bordas = np.arange(24.985, 25.0401, largura)
+    xx = np.linspace(24.94, 25.06, 600)
+    fig, ax = plt.subplots(figsize=(8.0, 3.8))
+    ax.axvspan(D.LSL_MM, D.USL_MM, color="#f2f2f2", zorder=0)
+    ax.hist(x, bins=bordas, color=COR["A"], edgecolor="white", linewidth=1.2, zorder=2, label="Eixos medidos")
+    sigma, media = est.lim.sigma, est.lim.centro
+    dens = np.exp(-0.5 * ((xx - media) / sigma) ** 2) / (sigma * math.sqrt(2 * math.pi))
+    ax.plot(xx, est.n * largura * dens, color=COR["B"], lw=2, zorder=3, label="Curva normal (média e R̄/d₂)")
+    ax.axvline(D.NOMINAL_MM, color=TINTA_2, lw=1, zorder=1)
+    ax.annotate("nominal", xy=(D.NOMINAL_MM, 1), xycoords=("data", "axes fraction"), xytext=(0, 2),
+                textcoords="offset points", ha="center", va="bottom", fontsize=8.5, color=TINTA_2)
+    _limites_especificacao(ax, orient="v")
+    ax.set_xlabel("Diâmetro (mm)")
+    ax.set_ylabel("Nº de eixos")
+    ax.set_xlim(xx[0], xx[-1])
+    ax.xaxis.set_major_locator(MultipleLocator(0.01))
+    ax.xaxis.set_major_formatter(_virgula(2))
+    ax.yaxis.set_major_locator(MultipleLocator(5))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=8.5)
     fig.tight_layout()
     return fig
