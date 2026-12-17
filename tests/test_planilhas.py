@@ -10,9 +10,11 @@ A test also checks that the committed file in ``planilhas/`` matches the builder
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import warnings
 import zipfile
@@ -24,14 +26,14 @@ import pytest
 
 from cep import datasets as D
 from cep import planilhas as P
-from cep import u1, u2, u3
+from cep import u1, u2, u3, u4
 
 TOL = 1e-9
 # Functions the workbooks may use: all exist in Excel 2010+ and LibreOffice Calc.
 PERMITIDAS = {
     "ABS", "AND", "AVERAGE", "COUNT", "COUNTIF", "COUNTIFS", "IF", "MAX", "MEDIAN", "MIN", "OR", "ROUND",
     "SQRT", "SUM", "SUMIF",
-    "_xlfn.NORM.S.DIST", "_xlfn.STDEV.S",
+    "_xlfn.NORM.S.DIST", "_xlfn.NORM.S.INV", "_xlfn.STDEV.S",
 }
 
 
@@ -181,6 +183,64 @@ def esperado_u3(excluir_p=(), excluir_c=()) -> dict[tuple[str, str], object]:
     return exp
 
 
+def esperado_u4(media: float = P.U4_E_SE_MEDIA_PADRAO, sigma: float = P.U4_E_SE_SIGMA_PADRAO,
+                nivel: float = P.U4_NIVEL_PADRAO) -> dict[tuple[str, str], object]:
+    """Every formula cell of the Unit 4 workbook and the value it must compute.
+
+    ``media`` and ``sigma`` are the inputs of the "E se" sheet, ``nivel`` the confidence level.
+    """
+    sub = u4.carregar()
+    est = u4.estudo(sub)
+    lim, dentro, total = est.lim, est.dentro, est.total
+    exp: dict[tuple[str, str], object] = {}
+
+    # stability sheet
+    xb, rr = est.medias, est.amplitudes
+    z = u2.escores_z(xb, lim.centro, lim.sigma_media)
+    reg = est.regras
+    sinais_regras = len(reg[2]) + len(reg[3]) + len(reg[4])
+    resumo = [len(sub), lim.soma_medias, lim.soma_amplitudes, lim.centro, lim.rbar, lim.sigma, lim.sigma_media, lim.lsc,
+              lim.lic, lim.lsc_r, lim.lic_r, len(est.fora_x), len(est.fora_r), sinais_regras,
+              int(not est.fora_x and not est.fora_r and sinais_regras == 0)]
+    for i, v in enumerate(resumo, start=3):
+        exp[("Estabilidade", f"B{i}")] = v
+    for k, s in enumerate(sub, start=1):
+        i = P.U4_EST_PRIMEIRA + k - 1
+        valores = [s.numero, s.data_hora, xb[k - 1], rr[k - 1], lim.centro, lim.lic, lim.lsc, lim.rbar, lim.lic_r,
+                   lim.lsc_r, z[k - 1], int(k in est.fora_x), int(k in est.fora_r), int(k in reg[2]), int(k in reg[3]),
+                   int(k in reg[4])]
+        for col, v in zip("ABCDEFGHIJKLMNOP", valores):
+            exp[("Estabilidade", f"{col}{i}")] = v
+
+    # capacity sheet
+    zn = statistics.NormalDist().inv_cdf((1 + nivel) / 2)
+    meia = zn * math.sqrt(1 / (9 * est.n) + dentro.cpk**2 / (2 * (est.n - 1)))
+    cap = {
+        5: exp[("Estabilidade", "B17")], 6: est.n, 7: lim.centro, 8: lim.rbar, 9: lim.sigma, 10: est.s,
+        13: dentro.cp, 14: dentro.cpu, 15: dentro.cpl, 16: dentro.cpk, 17: dentro.k, 18: dentro.cp * (1 - dentro.k),
+        19: dentro.fracao_usada,
+        22: dentro.z_acima, 23: dentro.z_abaixo, 24: dentro.ppm_acima, 25: dentro.ppm_abaixo, 26: dentro.ppm_total,
+        27: est.n * dentro.ppm_total / 1e6, 28: len(est.fora_espec),
+        31: total.cp, 32: total.cpu, 33: total.cpl, 34: total.cpk, 35: total.ppm_acima, 36: total.ppm_abaixo,
+        39: zn, 40: meia, 41: dentro.cpk - meia, 42: dentro.cpk + meia,
+        45: int(dentro.cp >= u4.CPK_CONTRATO), 46: int(dentro.cpk >= u4.CPK_CONTRATO),
+        47: int(dentro.cpk - meia <= u4.CPK_CONTRATO <= dentro.cpk + meia),
+        48: u4.sigma_para_cpk(lim.centro, u4.CPK_CONTRATO),
+    }
+    assert set(cap) == {i for i, (_, f, _) in P.U4_CAP_LINHAS.items() if f is not None}
+    for i, v in cap.items():
+        exp[("Capacidade", f"B{i}")] = v
+
+    # "E se" sheet
+    ind = u4.indices(media, sigma)
+    se = {6: ind.cp, 7: ind.cpu, 8: ind.cpl, 9: ind.cpk, 10: ind.z_acima, 11: ind.z_abaixo, 12: ind.ppm_acima,
+          13: ind.ppm_abaixo, 14: ind.ppm_total, 15: ind.fracao_usada, 16: u4.sigma_para_cpk(media, u4.CPK_CONTRATO),
+          17: int(ind.cpk >= u4.CPK_CONTRATO)}
+    for i, v in se.items():
+        exp[("E se", f"B{i}")] = v
+    return exp
+
+
 def celulas_com_formula(path: Path) -> set[tuple[str, str]]:
     wb = openpyxl.load_workbook(path)
     return {
@@ -245,6 +305,27 @@ def arquivo_u3_sem_causas_especiais(tmp_path: Path) -> Path:
     wb["Gráfico p"][f"C{P.U3_PRIMEIRA + D.U3_SPECIAL_DAY - 1}"].value = 0
     wb["Gráfico c"][f"C{P.U3_PRIMEIRA + D.U3_SPECIAL_SAMPLE - 1}"].value = 0
     path = tmp_path / P.U3_ARQUIVO
+    wb.save(path)
+    return path
+
+
+@pytest.fixture(scope="module")
+def arquivo_u4(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("planilhas") / P.U4_ARQUIVO
+    P.planilha_u4().save(path)
+    return path
+
+
+def arquivo_u4_com_entradas(tmp_path: Path, media: float, sigma: float | None = None, nivel: float | None = None) -> Path:
+    """The Unit 4 workbook with other values in the yellow inputs: the mean (and sigma) of "E se", the confidence level."""
+    wb = P.planilha_u4()
+    wb["E se"][f"B{P.U4_E_SE_MEDIA}"].value = media
+    if sigma is not None:
+        wb["E se"][f"B{P.U4_E_SE_SIGMA}"].value = sigma
+    if nivel is not None:
+        (titulo, ref), = wb.defined_names["NIVEL"].destinations
+        wb[titulo][ref.replace("$", "")].value = nivel
+    path = tmp_path / P.U4_ARQUIVO
     wb.save(path)
     return path
 
@@ -515,6 +596,115 @@ def test_unit_3_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u3):
                 if isinstance(c.value, str) and c.value.startswith("="):
                     usadas |= set(re.findall(r"([A-Z]+)\(", c.value))
     pt = {"SUM": "SOMA", "SUMIF": "SOMASE", "SQRT": "RAIZ", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "IF": "SE", "OR": "OU", "AND": "E"}
+    texto = next(c.value for linha in wb["Leia-me"].iter_rows() for c in linha
+                 if isinstance(c.value, str) and "os nomes em português:" in c.value)
+    lista = texto.split("os nomes em português:")[1].strip().rstrip(".")
+    citadas = set(re.split(r", | e ", lista))
+    assert citadas == {pt[f] for f in usadas}, (citadas, usadas)
+
+
+# --- Unit 4 ------------------------------------------------------------------------------------
+
+
+def test_every_formula_cell_of_unit_4_has_an_expected_value(arquivo_u4):
+    assert celulas_com_formula(arquivo_u4) == set(esperado_u4())
+
+
+def test_unit_4_sheets_parameters_and_data(arquivo_u4):
+    wb = openpyxl.load_workbook(arquivo_u4)
+    assert wb.sheetnames == ["Leia-me", "Parâmetros", "Dados", "Estabilidade", "Capacidade", "E se"]
+    esperado = {"NOMINAL": D.NOMINAL_MM, "LIE": D.LSL_MM, "LSE": D.USL_MM, "CPK_CONTRATO": u4.CPK_CONTRATO,
+                "NIVEL": 0.95, "K_A2": u2.A2, "K_D3": u2.D3, "K_D4": u2.D4, "K_D2": u2.D2}
+    assert set(wb.defined_names) == set(esperado)
+    amarelas = {"NOMINAL", "LIE", "LSE", "CPK_CONTRATO", "NIVEL"}
+    for nome, valor in esperado.items():
+        (titulo, ref), = wb.defined_names[nome].destinations
+        celula = wb[titulo][ref.replace("$", "")]
+        assert celula.value == valor, nome
+        assert celula.fill.fgColor.rgb.endswith("FFF2CC") == (nome in amarelas), nome
+    dados = wb["Dados"]
+    for i, s in enumerate(u4.carregar(), start=2):
+        assert (dados[f"A{i}"].value, dados[f"B{i}"].value) == (s.numero, s.data_hora)
+        assert tuple(dados.cell(i, 3 + j).value for j in range(D.U4_SUBGROUP_SIZE)) == s.valores
+    leia = "\n".join(str(c.value) for c in wb["Leia-me"]["A"] if c.value)
+    assert P.CREDITO in leia and "CC BY 4.0" in leia and "dados/u4_capacidade.csv" in leia
+    assert len(wb["Estabilidade"]._charts) == 2
+
+
+def test_unit_4_inputs_are_validated_and_the_e_se_defaults_are_the_studys(arquivo_u4):
+    wb = openpyxl.load_workbook(arquivo_u4)
+    (validacao,) = wb["Parâmetros"].data_validations.dataValidation
+    assert validacao.type == "decimal" and (validacao.formula1, validacao.formula2) == ("0.5", "0.999")
+    (validacao,) = wb["E se"].data_validations.dataValidation
+    assert validacao.type == "decimal" and validacao.operator == "greaterThan" and str(validacao.sqref) == "B4"
+    est = u4.estudo(u4.carregar())
+    assert P.U4_E_SE_MEDIA_PADRAO == round(est.lim.centro, 4) and P.U4_E_SE_SIGMA_PADRAO == round(est.lim.sigma, 5)
+    for linha in (P.U4_E_SE_MEDIA, P.U4_E_SE_SIGMA):
+        assert wb["E se"][f"B{linha}"].fill.fgColor.rgb.endswith("FFF2CC")
+
+
+def test_unit_4_portable_formulas_and_no_macros(arquivo_u4):
+    _formulas_portateis(arquivo_u4)
+
+
+def test_unit_4_constants_are_not_typed_inside_formulas(arquivo_u4):
+    """The table factors, the contract's Cpk, the confidence level and the specification live in named cells."""
+    wb = openpyxl.load_workbook(arquivo_u4)
+    proibidos = {str(v) for v in (u2.A2, u2.D4, u2.D2, u4.CPK_CONTRATO, 0.95, D.LSL_MM, D.USL_MM, D.NOMINAL_MM)}
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    assert not proibidos & set(re.findall(r"\d+\.\d+", c.value)), f"{ws.title}!{c.coordinate}"
+
+
+def test_committed_file_of_unit_4_matches_builder(arquivo_u4):
+    """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
+    _confere_arquivo_salvo(P.U4_ARQUIVO, arquivo_u4)
+
+
+def test_recalculated_with_formulas_matches_cep_u4(arquivo_u4):
+    conferir(_recalcular_com_formulas(arquivo_u4), esperado_u4())
+
+
+def test_unit_4_e_se_centred_and_other_level_recalculated_with_formulas(tmp_path):
+    """As the text suggests: 25,000 in the mean makes Cpk equal Cp; another confidence level moves the interval."""
+    arquivo = arquivo_u4_com_entradas(tmp_path, D.NOMINAL_MM, nivel=0.90)
+    calculado = _recalcular_com_formulas(arquivo)
+    conferir(calculado, esperado_u4(D.NOMINAL_MM, nivel=0.90))
+    assert calculado[("E se", "B9")] == pytest.approx(calculado[("E se", "B6")])
+
+
+def test_recalculated_with_libreoffice_matches_cep_u4(arquivo_u4, tmp_path):
+    conferir(_recalcular_com_libreoffice(arquivo_u4, tmp_path), esperado_u4())
+
+
+def test_unit_4_e_se_centred_and_other_level_recalculated_with_libreoffice(tmp_path):
+    arquivo = arquivo_u4_com_entradas(tmp_path, D.NOMINAL_MM, nivel=0.90)
+    calculado = _recalcular_com_libreoffice(arquivo, tmp_path / "lo")
+    conferir(calculado, esperado_u4(D.NOMINAL_MM, nivel=0.90))
+    assert calculado[("E se", "B9")] == pytest.approx(calculado[("E se", "B6")])
+
+
+def test_unit_4_the_e_se_sigma_for_the_contract_gives_exactly_the_contract_cpk(tmp_path):
+    """Typing the sigma the sheet suggests (Example 4b) brings the Cpk to the contract value."""
+    sigma = u4.sigma_para_cpk(P.U4_E_SE_MEDIA_PADRAO, u4.CPK_CONTRATO)
+    arquivo = arquivo_u4_com_entradas(tmp_path, P.U4_E_SE_MEDIA_PADRAO, sigma=sigma)
+    calculado = _recalcular_com_formulas(arquivo)
+    assert calculado[("E se", "B9")] == pytest.approx(u4.CPK_CONTRATO) and calculado[("E se", "B17")] == 1
+
+
+def test_unit_4_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u4):
+    wb = openpyxl.load_workbook(arquivo_u4)
+    usadas = set()
+    for ws in wb:
+        for linha in ws.iter_rows():
+            for c in linha:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    usadas |= set(re.findall(r"([A-Za-z_][A-Za-z0-9_.]*)\(", c.value))
+    pt = {"SUM": "SOMA", "AVERAGE": "MÉDIA", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "ABS": "ABS", "SQRT": "RAIZ", "IF": "SE",
+          "OR": "OU", "AND": "E", "COUNT": "CONT.NÚM", "COUNTIF": "CONT.SE", "_xlfn.STDEV.S": "DESVPAD.A",
+          "_xlfn.NORM.S.DIST": "DIST.NORMP.N", "_xlfn.NORM.S.INV": "INV.NORMP.N"}
     texto = next(c.value for linha in wb["Leia-me"].iter_rows() for c in linha
                  if isinstance(c.value, str) and "os nomes em português:" in c.value)
     lista = texto.split("os nomes em português:")[1].strip().rstrip(".")
