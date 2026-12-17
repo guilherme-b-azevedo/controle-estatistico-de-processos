@@ -932,7 +932,7 @@ U4_PARAMETROS = [
     ("A₂ (n = 5)", "K_A2", u2.A2, "0.000", "NIST/SEMATECH, seção 6.3.2.1; recalculado nos testes do curso", False),
     ("D₃ (n = 5)", "K_D3", u2.D3, "0.000", "NIST/SEMATECH, seção 6.3.2.1", False),
     ("D₄ (n = 5)", "K_D4", u2.D4, "0.000", f"1 + 3·d₃/d₂ ≈ 2,1145, recalculado nos testes (o NIST imprime {br(u2.D4_NIST, 3)})", False),
-    ("d₂ (n = 5)", "K_D2", u2.D2, "0.000", "NIST/SEMATECH, seção 6.3.2.1; recalculado nos testes do curso", False),
+    ("d₂ (n = 5)", "K_D2", u2.D2, "0.000", "Média da amplitude de 5 valores normais padrão; recalculado nos testes do curso", False),
 ]
 
 
@@ -969,12 +969,13 @@ def _u4_leia_me(wb: Workbook, k: int) -> None:
           " sinais; leia a célula Processo estável? antes de usá-los. A fração em ppm supõe dados normais."), None),
         ("", None),
         ("Experimente", NEGRITO),
-        (("Na aba E se, digite 25,000 na média: o Cpk fica igual ao Cp, como no Exemplo 4. Depois, volte a média e digite no"
-          " desvio-padrão o valor da linha Desvio-padrão máximo para o Cpk do contrato: o Cpk chega a 1,33, como no Exemplo 4."), None),
+        (("Na aba E se, digite 25,000 na média: o Cpk fica igual ao Cp, como no Exemplo 4. Depois, volte a média para 25,0074 e"
+          " digite no desvio-padrão o valor da linha Desvio-padrão máximo para o Cpk do contrato (arredondado para baixo, para o"
+          " valor mostrado atender ao contrato): o Cpk chega a 1,33, como no Exemplo 4."), None),
         ("", None),
         ("Dica", NEGRITO),
         (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com os nomes em"
-          " português: SOMA, MÉDIA, MÁXIMO, MÍNIMO, ABS, RAIZ, SE, OU, E, CONT.NÚM, CONT.SE, DESVPAD.A, DIST.NORMP.N"
+          " português: SOMA, MÉDIA, MÁXIMO, MÍNIMO, ARREDONDAR.PARA.BAIXO, ABS, RAIZ, SE, OU, E, CONT.NÚM, CONT.SE, DESVPAD.A, DIST.NORMP.N"
           " e INV.NORMP.N."), None),
         ("", None),
         ("Curso", NEGRITO),
@@ -1152,7 +1153,7 @@ U4_CAP_LINHAS: dict[int, tuple[str, str | None, str]] = {
     45: ("Cp passa do Cpk do contrato? (1 = sim)", "=IF(B13>=CPK_CONTRATO,1,0)", INT),
     46: ("Cpk atinge o do contrato? (1 = sim)", "=IF(B16>=CPK_CONTRATO,1,0)", INT),
     47: ("O valor do contrato está dentro do intervalo? (1 = sim)", "=IF(AND(B41<=CPK_CONTRATO,CPK_CONTRATO<=B42),1,0)", INT),
-    48: ("Desvio-padrão máximo para o Cpk do contrato, com a média x̿ (mm)", "=MIN(LSE-B7,B7-LIE)/(3*CPK_CONTRATO)", "0.00000"),
+    48: ("Desvio-padrão máximo para o Cpk do contrato, com a média x̿ (mm; arredondado para baixo na 5ª casa)", "=ROUNDDOWN(MIN(LSE-B7,B7-LIE)/(3*CPK_CONTRATO),5)", "0.00000"),
 }
 
 
@@ -1199,7 +1200,7 @@ def _u4_e_se(wb: Workbook) -> None:
         (13, "Abaixo do LIE (ppm)", "=1000000*_xlfn.NORM.S.DIST(-B11,TRUE)", "0.00"),
         (14, "Total (ppm)", "=B12+B13", "0.00"),
         (15, "Fração da tolerância ocupada por 6σ, 1 / Cp", "=1/B6", PCT2),
-        (16, "Desvio-padrão máximo para o Cpk do contrato, com esta média (mm)", "=MIN(LSE-B3,B3-LIE)/(3*CPK_CONTRATO)", "0.00000"),
+        (16, "Desvio-padrão máximo para o Cpk do contrato, com esta média (mm; arredondado para baixo na 5ª casa)", "=ROUNDDOWN(MIN(LSE-B3,B3-LIE)/(3*CPK_CONTRATO),5)", "0.00000"),
         (17, "Cpk atinge o do contrato? (1 = sim)", "=IF(B9>=CPK_CONTRATO,1,0)", INT),
     ]
     for i, rotulo, formula, fmt in saidas:

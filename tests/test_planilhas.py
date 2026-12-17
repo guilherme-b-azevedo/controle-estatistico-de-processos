@@ -32,7 +32,7 @@ TOL = 1e-9
 # Functions the workbooks may use: all exist in Excel 2010+ and LibreOffice Calc.
 PERMITIDAS = {
     "ABS", "AND", "AVERAGE", "COUNT", "COUNTIF", "COUNTIFS", "IF", "MAX", "MEDIAN", "MIN", "OR", "ROUND",
-    "SQRT", "SUM", "SUMIF",
+    "ROUNDDOWN", "SQRT", "SUM", "SUMIF",
     "_xlfn.NORM.S.DIST", "_xlfn.NORM.S.INV", "_xlfn.STDEV.S",
 }
 
@@ -183,6 +183,11 @@ def esperado_u3(excluir_p=(), excluir_c=()) -> dict[tuple[str, str], object]:
     return exp
 
 
+def _piso5(x: float) -> float:
+    """ROUNDDOWN(x; 5) as the workbook computes it."""
+    return math.floor(x * 1e5) / 1e5
+
+
 def esperado_u4(media: float = P.U4_E_SE_MEDIA_PADRAO, sigma: float = P.U4_E_SE_SIGMA_PADRAO,
                 nivel: float = P.U4_NIVEL_PADRAO) -> dict[tuple[str, str], object]:
     """Every formula cell of the Unit 4 workbook and the value it must compute.
@@ -225,7 +230,7 @@ def esperado_u4(media: float = P.U4_E_SE_MEDIA_PADRAO, sigma: float = P.U4_E_SE_
         39: zn, 40: meia, 41: dentro.cpk - meia, 42: dentro.cpk + meia,
         45: int(dentro.cp >= u4.CPK_CONTRATO), 46: int(dentro.cpk >= u4.CPK_CONTRATO),
         47: int(dentro.cpk - meia <= u4.CPK_CONTRATO <= dentro.cpk + meia),
-        48: u4.sigma_para_cpk(lim.centro, u4.CPK_CONTRATO),
+        48: _piso5(u4.sigma_para_cpk(lim.centro, u4.CPK_CONTRATO)),
     }
     assert set(cap) == {i for i, (_, f, _) in P.U4_CAP_LINHAS.items() if f is not None}
     for i, v in cap.items():
@@ -234,7 +239,7 @@ def esperado_u4(media: float = P.U4_E_SE_MEDIA_PADRAO, sigma: float = P.U4_E_SE_
     # "E se" sheet
     ind = u4.indices(media, sigma)
     se = {6: ind.cp, 7: ind.cpu, 8: ind.cpl, 9: ind.cpk, 10: ind.z_acima, 11: ind.z_abaixo, 12: ind.ppm_acima,
-          13: ind.ppm_abaixo, 14: ind.ppm_total, 15: ind.fracao_usada, 16: u4.sigma_para_cpk(media, u4.CPK_CONTRATO),
+          13: ind.ppm_abaixo, 14: ind.ppm_total, 15: ind.fracao_usada, 16: _piso5(u4.sigma_para_cpk(media, u4.CPK_CONTRATO)),
           17: int(ind.cpk >= u4.CPK_CONTRATO)}
     for i, v in se.items():
         exp[("E se", f"B{i}")] = v
@@ -688,10 +693,16 @@ def test_unit_4_e_se_centred_and_other_level_recalculated_with_libreoffice(tmp_p
 
 def test_unit_4_the_e_se_sigma_for_the_contract_gives_exactly_the_contract_cpk(tmp_path):
     """Typing the sigma the sheet suggests (Example 4b) brings the Cpk to the contract value."""
-    sigma = u4.sigma_para_cpk(P.U4_E_SE_MEDIA_PADRAO, u4.CPK_CONTRATO)
-    arquivo = arquivo_u4_com_entradas(tmp_path, P.U4_E_SE_MEDIA_PADRAO, sigma=sigma)
+    exato = u4.sigma_para_cpk(P.U4_E_SE_MEDIA_PADRAO, u4.CPK_CONTRATO)
+    arquivo = arquivo_u4_com_entradas(tmp_path, P.U4_E_SE_MEDIA_PADRAO, sigma=exato)
+    sugerido = _recalcular_com_formulas(arquivo)[("E se", "B16")]
+    # the suggested value is shown with 5 decimals and rounded down, so that what is shown meets the contract
+    assert sugerido == pytest.approx(0.01067) and exato - 1e-5 < sugerido <= exato
+    arquivo = arquivo_u4_com_entradas(tmp_path, P.U4_E_SE_MEDIA_PADRAO, sigma=float(f"{sugerido:.5f}"))
     calculado = _recalcular_com_formulas(arquivo)
-    assert calculado[("E se", "B9")] == pytest.approx(u4.CPK_CONTRATO) and calculado[("E se", "B17")] == 1
+    assert calculado[("E se", "B9")] == pytest.approx(1.3308, abs=5e-5)
+    assert calculado[("E se", "B9")] >= u4.CPK_CONTRATO and calculado[("E se", "B17")] == 1
+    assert f"{calculado[('E se', 'B9')]:.2f}" == "1.33"
 
 
 def test_unit_4_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u4):
@@ -704,7 +715,7 @@ def test_unit_4_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u4):
                     usadas |= set(re.findall(r"([A-Za-z_][A-Za-z0-9_.]*)\(", c.value))
     pt = {"SUM": "SOMA", "AVERAGE": "MÉDIA", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "ABS": "ABS", "SQRT": "RAIZ", "IF": "SE",
           "OR": "OU", "AND": "E", "COUNT": "CONT.NÚM", "COUNTIF": "CONT.SE", "_xlfn.STDEV.S": "DESVPAD.A",
-          "_xlfn.NORM.S.DIST": "DIST.NORMP.N", "_xlfn.NORM.S.INV": "INV.NORMP.N"}
+          "_xlfn.NORM.S.DIST": "DIST.NORMP.N", "_xlfn.NORM.S.INV": "INV.NORMP.N", "ROUNDDOWN": "ARREDONDAR.PARA.BAIXO"}
     texto = next(c.value for linha in wb["Leia-me"].iter_rows() for c in linha
                  if isinstance(c.value, str) and "os nomes em português:" in c.value)
     lista = texto.split("os nomes em português:")[1].strip().rstrip(".")
