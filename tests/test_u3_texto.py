@@ -428,6 +428,12 @@ def _texto_calculado(monkeypatch) -> str:
         setattr(figuras, nome, lambda: None)
     monkeypatch.setitem(sys.modules, "matplotlib", matplotlib)
     monkeypatch.setitem(sys.modules, "matplotlib.pyplot", plt)
+    # IPython is a site dependency too; its Markdown object is replaced by the text it carries
+    ipython, display = types.ModuleType("IPython"), types.ModuleType("IPython.display")
+    display.Markdown = str
+    ipython.display = display
+    monkeypatch.setitem(sys.modules, "IPython", ipython)
+    monkeypatch.setitem(sys.modules, "IPython.display", display)
     monkeypatch.setitem(sys.modules, "cep.figuras", figuras)
     monkeypatch.setattr("cep.figuras", figuras, raising=False)
     celulas = list(re.finditer(r"```\{python\}\n(.*?)```", TEXTO, re.S))
