@@ -6,7 +6,7 @@ O curso é gratuito e aberto. Tudo se passa em uma fábrica fictícia que usina 
 
 ::: {.callout-note}
 ## Versão piloto em construção
-As quatro unidades serão publicadas aos poucos, uma por semana. As Unidades 1 a 3 já estão disponíveis; a Unidade 4 chega em breve e, por enquanto, sua página mostra só a estrutura.
+As quatro unidades já estão disponíveis, mas o curso ainda está em fase piloto e o texto pode receber ajustes.
 :::
 
 ## Para quem é
@@ -52,7 +52,7 @@ Antes de começar, conheça [a fábrica e os dados](#sec-historia) que acompanha
 
 - **No navegador**, no celular ou no computador: leia o texto e explore as simulações, sem instalar nada.
 - **Em PDF**: o curso completo, para ler ou imprimir. As simulações ficam só na versão online.
-- **Em planilha**: cada unidade terá um arquivo .xlsx com fórmulas visíveis e sem macros, para usar no Excel ou no LibreOffice Calc.
+- **Em planilha**: cada unidade tem um arquivo .xlsx com fórmulas visíveis e sem macros, para usar no Excel ou no LibreOffice Calc.
 - **Em Python** (opcional): os dados estão em arquivos CSV, e o código que os gera está no [repositório do curso](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos).
 
 ::: {.content-visible when-format="html"}
