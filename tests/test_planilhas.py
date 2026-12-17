@@ -1,7 +1,7 @@
 """Tests for the course spreadsheets.
 
 The workbook stores formulas only, so each test recalculates it and compares
-every formula cell with the numbers the unit text gets from ``cep.u1``:
+every formula cell with the numbers the unit text gets from ``cep.u1``, ``cep.u2`` and ``cep.u3``:
 - always with the ``formulas`` package (pure Python);
 - also with LibreOffice when ``soffice`` is installed (skipped otherwise, unless
   ``REQUIRE_SOFFICE`` is set, as in CI).
@@ -24,7 +24,7 @@ import pytest
 
 from cep import datasets as D
 from cep import planilhas as P
-from cep import u1, u2
+from cep import u1, u2, u3
 
 TOL = 1e-9
 # Functions the workbooks may use: all exist in Excel 2010+ and LibreOffice Calc.
@@ -138,6 +138,49 @@ def esperado_u2(n_fase: int = D.U2_SHIFT_FROM - 1) -> dict[tuple[str, str], obje
     return exp
 
 
+def esperado_u3(excluir_p=(), excluir_c=()) -> dict[tuple[str, str], object]:
+    """Every formula cell of the Unit 3 workbook and the value it must compute.
+
+    ``excluir_p`` and ``excluir_c`` are the days and samples set to 0 in the "Usar no cálculo" column.
+    """
+    dias, amostras = u3.carregar_defeituosos(), u3.carregar_defeitos()
+    exp: dict[tuple[str, str], object] = {}
+
+    # p chart sheet
+    lim = u3.limites_p(dias, excluir_p)
+    z = u3.escores_z_p(dias, lim)
+    fora = u3.fora_p(dias, lim)
+    n_min = min(d.inspecionados for d in dias)
+    np_min = n_min * min(lim.pbar, 1 - lim.pbar)
+    resumo = [len(lim.usados), lim.total_inspecionados, lim.total_defeituosos, lim.pbar, lim.nbar, np_min,
+              int(np_min >= u3.NIST_MINIMO_NP), u3.n_minimo_lic(lim.pbar), len(fora)]
+    for i, v in enumerate(resumo, start=3):
+        exp[("Gráfico p", f"B{i}")] = v
+    for d, l, zi in zip(dias, lim.dias, z):
+        i = P.U3_PRIMEIRA + d.numero - 1
+        valores = [d.numero, d.data, None, d.inspecionados, d.defeituosos, d.p, lim.pbar, l.sigma, l.lic_bruto,
+                   l.lic, l.lsc, zi, int(d.numero in fora)]
+        for col, v in zip("ABCDEFGHIJKLM", valores):
+            if v is not None:  # column C is the input, not a formula
+                exp[("Gráfico p", f"{col}{i}")] = v
+
+    # c chart sheet
+    lc = u3.limites_c(amostras, excluir_c)
+    zc = u3.escores_z_c(amostras, lc)
+    fora_c = u3.fora_c(amostras, lc)
+    resumo = [len(lc.usados), lc.total, lc.cbar, lc.sigma, lc.lsc, lc.lic_bruto, lc.lic,
+              int(lc.cbar >= u3.NIST_MEDIA_MINIMA_POISSON), len(fora_c)]
+    for i, v in enumerate(resumo, start=3):
+        exp[("Gráfico c", f"B{i}")] = v
+    for a, zi in zip(amostras, zc):
+        i = P.U3_PRIMEIRA + a.numero - 1
+        valores = [a.numero, a.data, None, a.defeitos, lc.cbar, lc.lic, lc.lsc, zi, int(a.numero in fora_c)]
+        for col, v in zip("ABCDEFGHI", valores):
+            if v is not None:
+                exp[("Gráfico c", f"{col}{i}")] = v
+    return exp
+
+
 def celulas_com_formula(path: Path) -> set[tuple[str, str]]:
     wb = openpyxl.load_workbook(path)
     return {
@@ -185,6 +228,23 @@ def arquivo_u2_com_fase_completa(tmp_path: Path) -> Path:
     (titulo, ref), = wb.defined_names["N_FASE1"].destinations
     wb[titulo][ref.replace("$", "")].value = D.U2_SUBGROUPS
     path = tmp_path / P.U2_ARQUIVO
+    wb.save(path)
+    return path
+
+
+@pytest.fixture(scope="module")
+def arquivo_u3(tmp_path_factory) -> Path:
+    path = tmp_path_factory.mktemp("planilhas") / P.U3_ARQUIVO
+    P.planilha_u3().save(path)
+    return path
+
+
+def arquivo_u3_sem_causas_especiais(tmp_path: Path) -> Path:
+    """The Unit 3 workbook with day 14 and sample 23 set to 0 in "Usar no cálculo", as the text suggests."""
+    wb = P.planilha_u3()
+    wb["Gráfico p"][f"C{P.U3_PRIMEIRA + D.U3_SPECIAL_DAY - 1}"].value = 0
+    wb["Gráfico c"][f"C{P.U3_PRIMEIRA + D.U3_SPECIAL_SAMPLE - 1}"].value = 0
+    path = tmp_path / P.U3_ARQUIVO
     wb.save(path)
     return path
 
@@ -246,6 +306,39 @@ def test_unit_2_phase_parameter_is_a_validated_input(arquivo_u2):
     assert ws["B5"].value == D.U2_SHIFT_FROM - 1 and ws["B5"].fill.fgColor.rgb.endswith("FFF2CC")
 
 
+def test_every_formula_cell_of_unit_3_has_an_expected_value(arquivo_u3):
+    assert celulas_com_formula(arquivo_u3) == set(esperado_u3())
+
+
+def test_unit_3_sheets_parameters_and_data(arquivo_u3):
+    wb = openpyxl.load_workbook(arquivo_u3)
+    assert wb.sheetnames == ["Leia-me", "Parâmetros", "Dados", "Gráfico p", "Gráfico c"]
+    esperado = {"K_SIGMA": u3.K_SIGMA, "MEDIA_MIN_POISSON": u3.NIST_MEDIA_MINIMA_POISSON, "NP_MIN": u3.NIST_MINIMO_NP}
+    assert set(wb.defined_names) == set(esperado)
+    for nome, valor in esperado.items():
+        (titulo, ref), = wb.defined_names[nome].destinations
+        assert wb[titulo][ref.replace("$", "")].value == valor, nome
+    dados = wb["Dados"]
+    for i, d in enumerate(u3.carregar_defeituosos(), start=2):
+        assert tuple(dados.cell(i, j).value for j in range(1, 5)) == (d.numero, d.data, d.inspecionados, d.defeituosos)
+    for i, a in enumerate(u3.carregar_defeitos(), start=2):
+        assert tuple(dados.cell(i, j).value for j in range(6, 9)) == (a.numero, a.data, a.defeitos)
+    leia = "\n".join(str(c.value) for c in wb["Leia-me"]["A"] if c.value)
+    assert P.CREDITO in leia and "CC BY 4.0" in leia
+    assert len(wb["Gráfico p"]._charts) == 1 and len(wb["Gráfico c"]._charts) == 1
+
+
+def test_unit_3_use_columns_are_validated_yellow_inputs(arquivo_u3):
+    wb = openpyxl.load_workbook(arquivo_u3)
+    for nome, n in (("Gráfico p", D.U3_DAYS), ("Gráfico c", D.U3_SAMPLES)):
+        ws = wb[nome]
+        (validacao,) = ws.data_validations.dataValidation
+        assert validacao.type == "whole" and (validacao.formula1, validacao.formula2) == ("0", "1")
+        assert str(validacao.sqref) == f"C{P.U3_PRIMEIRA}:C{P.U3_PRIMEIRA + n - 1}"
+        for i in range(P.U3_PRIMEIRA, P.U3_PRIMEIRA + n):
+            assert ws[f"C{i}"].value == 1 and ws[f"C{i}"].fill.fgColor.rgb.endswith("FFF2CC")
+
+
 def _formulas_portateis(path):
     with zipfile.ZipFile(path) as z:
         assert not any("vba" in n.lower() for n in z.namelist())
@@ -265,6 +358,21 @@ def test_portable_formulas_and_no_macros(arquivo_u1):
 
 def test_unit_2_portable_formulas_and_no_macros(arquivo_u2):
     _formulas_portateis(arquivo_u2)
+
+
+def test_unit_3_portable_formulas_and_no_macros(arquivo_u3):
+    _formulas_portateis(arquivo_u3)
+
+
+def test_unit_3_constants_are_not_typed_inside_formulas(arquivo_u3):
+    """The width of the limits and the minimums live in the Parâmetros sheet (K_SIGMA, MEDIA_MIN_POISSON, NP_MIN)."""
+    wb = openpyxl.load_workbook(arquivo_u3)
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    soltos = re.findall(r"(?<![A-Za-z$\d.!])\d+(?:\.\d+)?(?![\d.A-Za-z(])", c.value)
+                    assert not set(soltos) & {"3", "5", "9"}, f"{ws.title}!{c.coordinate}: {soltos}"
 
 
 def test_unit_2_constants_are_not_typed_inside_formulas(arquivo_u2):
@@ -297,6 +405,11 @@ def test_committed_file_matches_builder(arquivo_u1):
 def test_committed_file_of_unit_2_matches_builder(arquivo_u2):
     """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
     _confere_arquivo_salvo(P.U2_ARQUIVO, arquivo_u2)
+
+
+def test_committed_file_of_unit_3_matches_builder(arquivo_u3):
+    """Run ``uv run gerar-planilhas`` and commit the result if this fails."""
+    _confere_arquivo_salvo(P.U3_ARQUIVO, arquivo_u3)
 
 
 # --- Recalculation ----------------------------------------------------------------------
@@ -372,3 +485,38 @@ def test_recalculated_with_libreoffice_matches_cep_u2(arquivo_u2, tmp_path):
 def test_unit_2_with_all_subgroups_in_phase_1_recalculated_with_libreoffice(tmp_path):
     arquivo = arquivo_u2_com_fase_completa(tmp_path)
     conferir(_recalcular_com_libreoffice(arquivo, tmp_path / "lo"), esperado_u2(D.U2_SUBGROUPS))
+
+
+def test_recalculated_with_formulas_matches_cep_u3(arquivo_u3):
+    conferir(_recalcular_com_formulas(arquivo_u3), esperado_u3())
+
+
+def test_unit_3_without_the_special_causes_recalculated_with_formulas(tmp_path):
+    arquivo = arquivo_u3_sem_causas_especiais(tmp_path)
+    conferir(_recalcular_com_formulas(arquivo), esperado_u3([D.U3_SPECIAL_DAY], [D.U3_SPECIAL_SAMPLE]))
+
+
+def test_recalculated_with_libreoffice_matches_cep_u3(arquivo_u3, tmp_path):
+    conferir(_recalcular_com_libreoffice(arquivo_u3, tmp_path), esperado_u3())
+
+
+def test_unit_3_without_the_special_causes_recalculated_with_libreoffice(tmp_path):
+    arquivo = arquivo_u3_sem_causas_especiais(tmp_path)
+    conferir(_recalcular_com_libreoffice(arquivo, tmp_path / "lo"),
+             esperado_u3([D.U3_SPECIAL_DAY], [D.U3_SPECIAL_SAMPLE]))
+
+
+def test_unit_3_readme_lists_exactly_the_functions_the_formulas_use(arquivo_u3):
+    wb = openpyxl.load_workbook(arquivo_u3)
+    usadas = set()
+    for ws in wb:
+        for linha in ws.iter_rows():
+            for c in linha:
+                if isinstance(c.value, str) and c.value.startswith("="):
+                    usadas |= set(re.findall(r"([A-Z]+)\(", c.value))
+    pt = {"SUM": "SOMA", "SUMIF": "SOMASE", "SQRT": "RAIZ", "MAX": "MÁXIMO", "MIN": "MÍNIMO", "IF": "SE", "OR": "OU", "AND": "E"}
+    texto = next(c.value for linha in wb["Leia-me"].iter_rows() for c in linha
+                 if isinstance(c.value, str) and "os nomes em português:" in c.value)
+    lista = texto.split("os nomes em português:")[1].strip().rstrip(".")
+    citadas = set(re.split(r", | e ", lista))
+    assert citadas == {pt[f] for f in usadas}, (citadas, usadas)

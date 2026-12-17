@@ -9,7 +9,7 @@ Curso gratuito e aberto sobre controle estatístico de processos (CEP): como sep
 - **Leia o curso:** <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>
 - **Baixe o PDF:** <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/controle-estatistico-de-processos.pdf>
 
-> **Versão piloto em construção.** As quatro unidades serão publicadas aos poucos, uma por semana.
+> **Versão piloto em construção.** As quatro unidades serão publicadas aos poucos, uma por semana. As Unidades 1 a 3 já estão disponíveis.
 
 ## Unidades
 

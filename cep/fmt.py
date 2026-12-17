@@ -56,3 +56,21 @@ def cerca_valor(value: float) -> float:
 def pct(fraction: float, decimals: int = 1) -> str:
     """Format a fraction as a Brazilian percentage: ``0.042`` -> ``'4,2%'``."""
     return f"{br(fraction * 100, decimals)}%"
+
+
+def saida_html() -> bool:
+    """True when Quarto is rendering an HTML format, where ``ojs_define`` is useful.
+
+    Quarto defines ``ojs_define`` in every format, but outside HTML it prints the
+    text ``<IPython.core.display.HTML object>`` at the top of the chapter. Outside
+    Quarto (tests, scripts) there is no render, so the answer is False.
+    """
+    import json
+    import os
+
+    try:
+        with open(os.environ["QUARTO_EXECUTE_INFO"], encoding="utf-8") as f:
+            info = json.load(f)
+        return str(info["format"]["pandoc"]["to"]).startswith("html")
+    except (KeyError, OSError, ValueError):
+        return False

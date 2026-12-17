@@ -14,7 +14,7 @@ files portable between Excel and LibreOffice Calc, in any language:
 
 openpyxl stores formulas without cached results; Excel and LibreOffice compute
 them when the file is opened. ``tests/test_planilhas.py`` recalculates them and
-compares every result with ``cep.u1`` and ``cep.u2``.
+compares every result with ``cep.u1``, ``cep.u2`` and ``cep.u3``.
 """
 
 from __future__ import annotations
@@ -30,12 +30,13 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
 from cep import datasets as D
-from cep import u1, u2
+from cep import u1, u2, u3
 from cep.fmt import br
 
 PLANILHAS_DIR = Path(__file__).resolve().parent.parent / "planilhas"
 U1_ARQUIVO = "u1_variacao.xlsx"
 U2_ARQUIVO = "u2_controle_variaveis.xlsx"
+U3_ARQUIVO = "u3_controle_atributos.xlsx"
 
 CREDITO = "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA"
 CURSO_URL = "https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/"
@@ -660,7 +661,256 @@ def planilha_u2(sub: list[u2.Subgrupo] | None = None, ind: list[dict] | None = N
     return wb
 
 
-PLANILHAS = {U1_ARQUIVO: planilha_u1, U2_ARQUIVO: planilha_u2}
+# --- Unit 3 -------------------------------------------------------------------------
+
+# Layout of the Unit 3 sheets. The tests read the cells through these constants.
+U3_CABECALHO, U3_PRIMEIRA = 22, 23  # header row and first data row of both chart sheets
+U3_PARAMETROS = [
+    ("Largura dos limites, em desvios-padrão da estatística marcada", "K_SIGMA", u3.K_SIGMA, INT,
+     "Convenção dos limites de 3 desvios-padrão (NIST/SEMATECH, seções 6.3.3.1 e 6.3.3.2)"),
+    ("Média mínima de defeitos para a aproximação normal da Poisson", "MEDIA_MIN_POISSON",
+     u3.NIST_MEDIA_MINIMA_POISSON, INT, "NIST/SEMATECH, seção 6.3.3.1"),
+    ("Mínimo de n·p e n(1 − p) para a aproximação normal da binomial", "NP_MIN", u3.NIST_MINIMO_NP, INT,
+     "NIST/SEMATECH, seção 7.2.4"),
+]
+
+
+def _u3_leia_me(wb: Workbook, k_dias: int, m_amostras: int) -> None:
+    ws = wb.active
+    ws.title = "Leia-me"
+    dia, amostra = D.U3_SPECIAL_DAY, D.U3_SPECIAL_SAMPLE
+    linhas = [
+        ("Controle Estatístico de Processos · Unidade 3: Gráficos de controle para atributos (p e c)", TITULO),
+        ("Planilha de apoio da unidade (sem macros; funciona no Excel e no LibreOffice Calc).", None),
+        ("", None),
+        ("Para que serve", NEGRITO),
+        (("Refazer, com fórmulas visíveis, os cálculos dos Exemplos 1 a 3: fração defeituosa média, limites de"
+          " cada dia do gráfico p, limites do gráfico c e a marcação dos pontos que dão sinal. Os gráficos se"
+          " atualizam quando você muda um dado ou uma célula amarela."), None),
+        ("", None),
+        ("De onde vêm os dados", NEGRITO),
+        ((f"Inspeção final da Usinagem Horizonte, fábrica fictícia do curso: {k_dias} dias com o número de eixos"
+          f" inspecionados e de eixos defeituosos, e {m_amostras} amostras de {D.U3_SHAFTS_PER_SAMPLE} eixos com o"
+          " número de defeitos de superfície. Os dados são simulados e são os mesmos dos arquivos"
+          " dados/u3_defeituosos.csv e dados/u3_defeitos.csv."), None),
+        ("", None),
+        ("Abas", NEGRITO),
+        (("Parâmetros: a largura dos limites (3 desvios-padrão) e os mínimos da aproximação normal, com a origem de"
+          " cada um. As células cinzas são constantes."), None),
+        ("Dados: os dois conjuntos de dados.", None),
+        (("Gráfico p: fração defeituosa de cada dia, linha central, desvio-padrão, limites de cada dia (o LIC fica em"
+          " zero quando a conta dá negativa), distância à linha central em desvios-padrão e a marca Fora (1 = sinal)."
+          " Cada dia tem os seus limites, porque o número de eixos inspecionados muda."), None),
+        ("Gráfico c: defeitos de cada amostra, linha central, limites e a marca Fora.", None),
+        (("Nos gráficos do Excel, os limites do gráfico p ligam um dia ao seguinte por segmentos de reta, embora cada"
+          " dia tenha o seu próprio limite; confira os valores na tabela."), None),
+        ("", None),
+        ("Experimente", NEGRITO),
+        ((f"Na coluna amarela Usar no cálculo de cada aba, o valor 1 inclui o dia (ou a amostra) na linha central e 0 o"
+          f" retira. Mude o dia {dia} do gráfico p para 0: a fração defeituosa média cai e os limites de todos os"
+          f" dias se deslocam, como na revisão da Fase I do texto; o dia {dia} continua no gráfico, mas agora"
+          f" é comparado com os limites revisados. Faça o mesmo com a amostra {amostra} do gráfico c."), None),
+        ("", None),
+        ("Dica", NEGRITO),
+        (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com"
+          " os nomes em português: SOMA, SOMASE, RAIZ, MÁXIMO, MÍNIMO, SE e OU."), None),
+        ("", None),
+        ("Curso", NEGRITO),
+        (CURSO_URL, None),
+        (CREDITO, None),
+        (LICENCA, None),
+    ]
+    for i, (texto, fonte) in enumerate(linhas, start=1):
+        c = ws.cell(i, 1, texto)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        if fonte is not None:
+            c.font = fonte
+    ws.column_dimensions["A"].width = 110
+
+
+def _u3_parametros(wb: Workbook) -> None:
+    ws = wb.create_sheet("Parâmetros")
+    _cabecalho(ws, 1, ["Parâmetro", "Valor", "Nome da célula", "Origem"])
+    for i, (rotulo, nome, valor, fmt, origem) in enumerate(U3_PARAMETROS, start=2):
+        ws.cell(i, 1, rotulo)
+        c = ws.cell(i, 2, valor)
+        c.number_format = fmt
+        c.fill = CONSTANTE_FILL
+        ws.cell(i, 3, nome)
+        ws.cell(i, 4, origem)
+        wb.defined_names[nome] = DefinedName(nome, attr_text=f"'{ws.title}'!$B${i}")
+    nota = len(U3_PARAMETROS) + 3
+    notas = [
+        "A escolha dos dias e das amostras que entram na linha central fica nas abas Gráfico p e Gráfico c (coluna amarela).",
+        "As outras abas usam estas células pelos nomes da terceira coluna.",
+    ]
+    for j, texto in enumerate(notas):
+        ws.cell(nota + j, 1, texto)
+    _larguras(ws, {"A": 62, "B": 10, "C": 20, "D": 66})
+
+
+def _u3_dados(wb: Workbook, dias: list[u3.Dia], amostras: list[u3.Amostra]) -> None:
+    ws = wb.create_sheet("Dados")
+    _cabecalho(ws, 1, ["dia", "data", "inspecionados", "defeituosos", "", "amostra", "data", "defeitos"])
+    for i, d in enumerate(dias, start=2):
+        ws.cell(i, 1, d.numero)
+        ws.cell(i, 2, d.data)
+        ws.cell(i, 3, d.inspecionados)
+        ws.cell(i, 4, d.defeituosos)
+    for i, a in enumerate(amostras, start=2):
+        ws.cell(i, 6, a.numero)
+        ws.cell(i, 7, a.data)
+        ws.cell(i, 8, a.defeitos)
+    ws.cell(max(len(dias), len(amostras)) + 3, 1,
+            f"Colunas A a D: um dia de inspeção final por linha. Colunas F a H: uma amostra de {D.U3_SHAFTS_PER_SAMPLE} eixos por linha.")
+    ws.freeze_panes = "A2"
+    _larguras(ws, {"A": 8, "B": 12, "C": 15, "D": 13, "E": 3, "F": 10, "G": 12, "H": 10})
+
+
+def _u3_entrada_usar(ws, coluna: str, primeira: int, ultima: int) -> None:
+    """Yellow 0/1 input column "Usar no cálculo", validated."""
+    validacao = DataValidation(type="whole", operator="between", formula1="0", formula2="1", allow_blank=False,
+                               showErrorMessage=True, errorTitle="Valor inválido", error="Informe 1 (usar) ou 0 (retirar).")
+    ws.add_data_validation(validacao)
+    validacao.add(f"{coluna}{primeira}:{coluna}{ultima}")
+    for i in range(primeira, ultima + 1):
+        ws[f"{coluna}{i}"].fill = ENTRADA_FILL
+
+
+def _u3_grafico_p(wb: Workbook, k: int) -> None:
+    ws = wb.create_sheet("Gráfico p")
+    h, p = U3_CABECALHO, U3_PRIMEIRA
+    u = p + k - 1
+    ws.cell(1, 1, "Gráfico p: fração de eixos defeituosos por dia, com limites próprios para cada dia").font = NEGRITO
+    ws.cell(2, 1, "Coluna amarela: 1 usa o dia no cálculo da linha central, 0 retira. Células vermelhas: pontos que dão sinal.")
+    col_n, col_d, col_usar = f"$D${p}:$D${u}", f"$E${p}:$E${u}", f"$C${p}:$C${u}"
+    resumo = [
+        ("Dias usados no cálculo, m", f"=SUM(C{p}:C{u})", INT),
+        ("Eixos inspecionados nos dias usados, Σ nᵢ", f"=SUMIF({col_usar},1,{col_n})", INT),
+        ("Eixos defeituosos nos dias usados, Σ Dᵢ", f"=SUMIF({col_usar},1,{col_d})", INT),
+        ("Fração defeituosa média, p̄ = Σ Dᵢ / Σ nᵢ", "=B5/B4", "0.00000"),
+        ("Tamanho médio da amostra dos dias usados, n̄", "=B4/B3", "0.00"),
+        ("Menor min{n·p̄, n(1 − p̄)} entre todos os dias", f"=MIN({col_n})*MIN(B6,1-B6)", "0.00"),
+        ("Atende ao mínimo da aproximação normal? (1 = sim)", "=IF(B8>=NP_MIN,1,0)", INT),
+        ("n a partir do qual o LIC passa de zero, 9(1 − p̄)/p̄", "=K_SIGMA^2*(1-B6)/B6", "0.00"),
+        ("Dias além dos limites (regra 1)", f"=SUM(M{p}:M{u})", INT),
+    ]
+    for i, (rotulo, formula, fmt) in enumerate(resumo, start=3):
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    _cabecalho(ws, h, ["Dia", "Data", "Usar no cálculo (1/0)", "Inspecionados nᵢ", "Defeituosos Dᵢ", "Fração p̂ᵢ",
+                       "LC = p̄", "Desvio-padrão σᵢ", "LIC calculado", "LIC (mínimo 0)", "LSC", "z do dia",
+                       "Fora (regra 1)"])
+    ws.row_dimensions[h].height = 32
+    for i in range(p, u + 1):
+        d = i - p + 2  # row in the data sheet
+        ws.cell(i, 1, f"=Dados!A{d}")
+        ws.cell(i, 2, f"=Dados!B{d}")
+        ws.cell(i, 3, 1).number_format = INT
+        ws.cell(i, 4, f"=Dados!C{d}").number_format = INT
+        ws.cell(i, 5, f"=Dados!D{d}").number_format = INT
+        ws.cell(i, 6, f"=E{i}/D{i}").number_format = PCT2
+        ws.cell(i, 7, "=$B$6").number_format = PCT2
+        ws.cell(i, 8, f"=SQRT(G{i}*(1-G{i})/D{i})").number_format = "0.00000"
+        ws.cell(i, 9, f"=G{i}-K_SIGMA*H{i}").number_format = "0.00000"
+        ws.cell(i, 10, f"=MAX(0,I{i})").number_format = PCT2
+        ws.cell(i, 11, f"=G{i}+K_SIGMA*H{i}").number_format = PCT2
+        ws.cell(i, 12, f"=(F{i}-G{i})/H{i}").number_format = Z
+        ws.cell(i, 13, f"=IF(OR(F{i}<J{i},F{i}>K{i}),1,0)").number_format = INT
+    _u3_entrada_usar(ws, "C", p, u)
+    _u2_marcar_sinais(ws, f"F{p}:F{u}", f"$M{p}=1")
+    _u2_marcar_sinais(ws, f"M{p}:M{u}", f"M{p}=1")
+    ws.cell(u + 2, 1, ("p̄ é o total de defeituosos dividido pelo total de inspecionados dos dias usados, e não a média das frações"
+                       " diárias. O LIC calculado pode dar negativo; como uma fração não é negativa, o limite usado é zero."))
+    ws.cell(u + 3, 1, ("O dia retirado do cálculo continua na tabela e no gráfico, e é comparado com os limites calculados sem ele."))
+    chart = LineChart()
+    chart.title = "Gráfico p: fração defeituosa de cada dia"
+    chart.x_axis.title = "Dia"
+    chart.y_axis.title = "Eixos defeituosos (% dos inspecionados)"
+    chart.y_axis.number_format = "0%"
+    for col in (6, 7, 10, 11):
+        chart.add_data(Reference(ws, min_col=col, min_row=h, max_row=u), titles_from_data=True)
+    chart.set_categories(Reference(ws, min_col=1, min_row=p, max_row=u))
+    _u2_linha_grafico(chart, (("595959", None), ("C00000", "dash"), ("C00000", "dash")))
+    chart.height, chart.width = 8, 22
+    chart.legend.position = "b"
+    _sem_cantos(chart)
+    ws.add_chart(chart, "D2")
+    ws.freeze_panes = f"A{p}"
+    _larguras(ws, {"A": 50, "B": 12, "C": 12, "D": 13, "E": 12, "F": 10, "G": 10, "H": 12, "I": 12, "J": 11,
+                   "K": 10, "L": 9, "M": 10})
+
+
+def _u3_grafico_c(wb: Workbook, m: int) -> None:
+    ws = wb.create_sheet("Gráfico c")
+    h, p = U3_CABECALHO, U3_PRIMEIRA
+    u = p + m - 1
+    ws.cell(1, 1, f"Gráfico c: defeitos de superfície por amostra de {D.U3_SHAFTS_PER_SAMPLE} eixos").font = NEGRITO
+    ws.cell(2, 1, "Coluna amarela: 1 usa a amostra no cálculo da linha central, 0 retira. Células vermelhas: pontos que dão sinal.")
+    resumo = [
+        ("Amostras usadas no cálculo, m", f"=SUM(C{p}:C{u})", INT),
+        ("Defeitos nas amostras usadas, Σ cᵢ", f"=SUMIF($C${p}:$C${u},1,$D${p}:$D${u})", INT),
+        ("Média de defeitos por amostra, c̄ = Σ cᵢ / m", "=B4/B3", "0.00000"),
+        ("Desvio-padrão, √c̄", "=SQRT(B5)", "0.00000"),
+        ("LSC = c̄ + 3√c̄", "=B5+K_SIGMA*B6", "0.0000"),
+        ("LIC calculado = c̄ − 3√c̄", "=B5-K_SIGMA*B6", "0.0000"),
+        ("LIC (mínimo 0)", "=MAX(0,B8)", "0.0000"),
+        ("c̄ atende ao mínimo da aproximação normal? (1 = sim)", "=IF(B5>=MEDIA_MIN_POISSON,1,0)", INT),
+        ("Amostras além dos limites (regra 1)", f"=SUM(I{p}:I{u})", INT),
+    ]
+    for i, (rotulo, formula, fmt) in enumerate(resumo, start=3):
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    _cabecalho(ws, h, ["Amostra", "Data", "Usar no cálculo (1/0)", "Defeitos cᵢ", "LC = c̄", "LIC", "LSC", "z da amostra",
+                       "Fora (regra 1)"])
+    ws.row_dimensions[h].height = 32
+    for i in range(p, u + 1):
+        d = i - p + 2
+        ws.cell(i, 1, f"=Dados!F{d}")
+        ws.cell(i, 2, f"=Dados!G{d}")
+        ws.cell(i, 3, 1).number_format = INT
+        ws.cell(i, 4, f"=Dados!H{d}").number_format = INT
+        ws.cell(i, 5, "=$B$5").number_format = "0.0000"
+        ws.cell(i, 6, "=$B$9").number_format = "0.0000"
+        ws.cell(i, 7, "=$B$7").number_format = "0.0000"
+        ws.cell(i, 8, f"=(D{i}-E{i})/$B$6").number_format = Z
+        ws.cell(i, 9, f"=IF(OR(D{i}<F{i},D{i}>G{i}),1,0)").number_format = INT
+    _u3_entrada_usar(ws, "C", p, u)
+    _u2_marcar_sinais(ws, f"D{p}:D{u}", f"$I{p}=1")
+    _u2_marcar_sinais(ws, f"I{p}:I{u}", f"I{p}=1")
+    ws.cell(u + 2, 1, ("As contagens são números inteiros: com LSC não inteiro, uma amostra dá sinal quando o número de defeitos é"
+                       " maior que o LSC. Com c̄ abaixo de 9, o LIC calculado é negativo e o limite usado é zero."))
+    chart = LineChart()
+    chart.title = "Gráfico c: defeitos de cada amostra"
+    chart.x_axis.title = "Amostra"
+    chart.y_axis.title = "Defeitos na amostra"
+    chart.y_axis.number_format = "0"
+    for col in (4, 5, 6, 7):
+        chart.add_data(Reference(ws, min_col=col, min_row=h, max_row=u), titles_from_data=True)
+    chart.set_categories(Reference(ws, min_col=1, min_row=p, max_row=u))
+    _u2_linha_grafico(chart, (("595959", None), ("C00000", "dash"), ("C00000", "dash")))
+    chart.height, chart.width = 8, 22
+    chart.legend.position = "b"
+    _sem_cantos(chart)
+    ws.add_chart(chart, "D2")
+    ws.freeze_panes = f"A{p}"
+    _larguras(ws, {"A": 52, "B": 12, "C": 12, "D": 12, "E": 10, "F": 10, "G": 10, "H": 12, "I": 12})
+
+
+def planilha_u3(dias: list[u3.Dia] | None = None, amostras: list[u3.Amostra] | None = None) -> Workbook:
+    """Unit 3 workbook: data, p chart with limits for each day, c chart, signal flags."""
+    dias = u3.carregar_defeituosos() if dias is None else dias
+    amostras = u3.carregar_defeitos() if amostras is None else amostras
+    wb = Workbook()
+    _u3_leia_me(wb, len(dias), len(amostras))
+    _u3_parametros(wb)
+    _u3_dados(wb, dias, amostras)
+    _u3_grafico_p(wb, len(dias))
+    _u3_grafico_c(wb, len(amostras))
+    return wb
+
+
+PLANILHAS = {U1_ARQUIVO: planilha_u1, U2_ARQUIVO: planilha_u2, U3_ARQUIVO: planilha_u3}
 
 
 def write_all(out_dir: Path = PLANILHAS_DIR) -> list[Path]:

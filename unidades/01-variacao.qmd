@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from cep import datasets as D
 from cep import figuras as F
 from cep import u1
-from cep.fmt import br, pct
+from cep.fmt import br, pct, saida_html
 
 linhas = u1.carregar()
 g = u1.por_turno(linhas)
@@ -78,7 +78,7 @@ def um(v, d=0):
 def lista(valores, d=3):
     return "; ".join(mm(v, d) for v in valores)
 
-if "ojs_define" in globals():  # only defined when rendering HTML
+if saida_html():  # ojs_define prints a stray line in the PDF
     ojs_define(lie=LIE, lse=LSE)
 ```
 

@@ -15,7 +15,7 @@ import numpy as np
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 from cep import datasets as D
-from cep import u1, u2
+from cep import u1, u2, u3
 from cep.fmt import br, pct
 
 COR = {"A": "#257de0", "B": "#f47230"}
@@ -466,7 +466,7 @@ def u2_imr():
     _base_zero(ax2, mr.max() * 1.15)
     ax2.yaxis.set_major_formatter(_virgula(3))
     ax2.legend(loc="upper left", fontsize=8.5)
-    ax2.set_xlabel("Lote (um por dia útil)")
+    ax2.set_xlabel("Lote (um por dia de produção)")
     ax2.set_xticks(range(1, len(x) + 1, 2))
     ax2.set_xlim(0.4, len(x) + 4.6)
     for ax in (ax1, ax2):
@@ -544,5 +544,109 @@ def u2_especificacao():
     ax.yaxis.set_major_formatter(_virgula(2))
     ax.grid(axis="x", visible=False)
     ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=4, fontsize=8.5, handlelength=1.6)
+    fig.tight_layout()
+    return fig
+
+
+# --- Unit 3: control charts for attributes ---------------------------------------------
+
+
+def _u3_pct(valor: float, decimais: int = 1) -> str:
+    return f"{br(valor * 100, decimais)}%"
+
+
+def u3_p():
+    """Fig. u3-p: p chart of the 25 days, limits from all 25 days, one pair of limits per day."""
+    dias = u3.carregar_defeituosos()
+    lim = u3.limites_p(dias)
+    k = np.array([d.numero for d in dias])
+    p = np.array([d.p for d in dias])
+    lsc = np.array([l.lsc for l in lim.dias])
+    lic = np.array([l.lic for l in lim.dias])
+    fora = u3.fora_p(dias, lim)
+    fig, ax = plt.subplots(figsize=(8.6, 4.4))
+    ax.step(k, lsc, where="mid", color=TINTA, lw=1.4, zorder=1, label="LSC de cada dia")
+    ax.step(k, lic, where="mid", color=TINTA, lw=1.4, ls=(0, (5, 2)), zorder=1,
+            label="LIC de cada dia (zero quando a conta dá negativo)")
+    ax.hlines(lim.pbar, 0.4, len(dias) + 0.5, color=TINTA_2, lw=1, zorder=1)  # ends where its label starts
+    ax.annotate(f"LC = {_u3_pct(lim.pbar, 2)}", xy=(len(dias) + 0.5, lim.pbar), xytext=(4, 0),
+                textcoords="offset points", ha="left", va="center", fontsize=8, color=TINTA,
+                annotation_clip=False)
+    ax.plot(k, p, color=TINTA_2, lw=1, zorder=2)
+    ax.scatter(k, p, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3, label="Fração do dia")
+    _circular_fora(ax, fora, p[np.array(fora) - 1], "além do LSC (sinal)")
+    for i in fora:
+        ax.annotate(f"dia {i}", (i, p[i - 1]), xytext=(-12, 0), textcoords="offset points", fontsize=8.5,
+                    color=TINTA, ha="right", va="center")
+    ax.set_xlabel("Dia de inspeção (um por dia de produção)")
+    ax.set_ylabel("Eixos defeituosos (% dos inspecionados)")
+    ax.set_xticks(range(1, len(dias) + 1, 2))
+    ax.set_xlim(0.4, len(dias) + 4.6)
+    topo = max(p.max(), lsc.max()) * 1.12
+    ax.set_ylim(-0.04 * topo, topo)
+    ax.set_yticks([t for t in ax.get_yticks() if 0 <= t <= topo])
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: _u3_pct(v, 0)))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=2, fontsize=8.5)
+    fig.tight_layout()
+    return fig
+
+
+def u3_c():
+    """Fig. u3-c: c chart of the 30 samples, limits from all 30 samples."""
+    amostras = u3.carregar_defeitos()
+    lim = u3.limites_c(amostras)
+    k = np.array([a.numero for a in amostras])
+    c = np.array([a.defeitos for a in amostras])
+    fora = u3.fora_c(amostras, lim)
+    fig, ax = plt.subplots(figsize=(8.6, 4.0))
+    _linhas_controle(ax, len(amostras) + 0.5, [("LSC", lim.lsc, "limite"), ("LC", lim.cbar, "centro"),
+                                               ("LIC", lim.lic, "limite")], decimais=2)
+    ax.plot(k, c, color=TINTA_2, lw=1, zorder=2)
+    ax.scatter(k, c, s=26, color=COR["A"], edgecolor="white", linewidth=0.8, zorder=3,
+               label="Defeitos na amostra")
+    _circular_fora(ax, fora, c[np.array(fora) - 1], "além do LSC (sinal)")
+    for i in fora:
+        ax.annotate(f"amostra {i}", (i, c[i - 1]), xytext=(-12, 0), textcoords="offset points",
+                    fontsize=8.5, color=TINTA, ha="right", va="center")
+    ax.annotate(f"o cálculo dá {br(lim.lic_bruto, 2)}: LIC = 0", xy=(0.4, 0), xytext=(4, 6),
+                textcoords="offset points", ha="left", va="bottom", fontsize=8, color=TINTA_2)
+    ax.set_xlabel("Amostra de 10 eixos (uma por dia de produção)")
+    ax.set_ylabel("Defeitos na amostra")
+    ax.set_xticks(range(1, len(amostras) + 1, 2))
+    ax.set_xlim(0.4, len(amostras) + 4.6)
+    topo = max(c.max(), lim.lsc) + 2
+    ax.set_ylim(-0.04 * topo, topo)
+    ax.yaxis.set_major_locator(MultipleLocator(2))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=8.5)
+    fig.tight_layout()
+    return fig
+
+
+def u3_poisson():
+    """Fig. u3-poisson: Poisson probabilities with the revised cbar, the normal curve and the UCL."""
+    amostras = u3.carregar_defeitos()
+    lim = u3.limites_c(amostras, excluir=[D.U3_SPECIAL_SAMPLE])
+    k = np.arange(0, 16)
+    prob = np.array([u3.poisson_pmf(int(i), lim.cbar) for i in k])
+    x = np.linspace(-4, 16, 400)
+    normal = np.exp(-((x - lim.cbar) ** 2) / (2 * lim.cbar)) / math.sqrt(2 * math.pi * lim.cbar)
+    fig, ax = plt.subplots(figsize=(8.6, 4.0))
+    ax.bar(k, prob, width=0.8, color=COR["A"], edgecolor="white", linewidth=0.6, zorder=2,
+           label=f"Poisson, média {br(lim.cbar, 2)}")
+    ax.plot(x, normal, color=COR["B"], lw=2, zorder=3,
+            label=f"Normal, média {br(lim.cbar, 2)} e desvio-padrão {br(lim.sigma, 2)}")
+    ax.axvline(lim.lsc, color=TINTA, lw=1.4, zorder=4)
+    ax.annotate(f"LSC = {br(lim.lsc, 2)}", xy=(lim.lsc, 1), xycoords=("data", "axes fraction"),
+                xytext=(5, -12), textcoords="offset points", ha="left", va="top", fontsize=8.5, color=TINTA)
+    ax.set_xlabel("Defeitos na amostra de 10 eixos")
+    ax.set_ylabel("Probabilidade")
+    ax.set_xticks(range(-4, 17, 2))
+    ax.set_xlim(-4.6, 16.6)
+    ax.yaxis.set_major_locator(MultipleLocator(0.05))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _pos: _u3_pct(v, 0)))
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper right", bbox_to_anchor=(1.0, 0.85), fontsize=8.5)
     fig.tight_layout()
     return fig

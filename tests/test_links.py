@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from cep.links import Verificador, site_url
+from cep.links import Verificador, formulas_com_chave_escapada, site_url
 
 SITE = "https://exemplo.github.io/curso/"
 
@@ -83,3 +83,24 @@ def test_pdf_relative_and_site_links(tmp_path):
 
 def test_site_url_read_from_quarto_yml():
     assert site_url() == "https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/"
+
+
+def test_formula_with_an_escaped_brace_is_an_error(tmp_path):
+    book = _site(tmp_path, {
+        "ok.html": r'<span class="math inline">\(\sqrt{0{,}0406 / 5}\)</span>',
+        "ruim.html": r'<span class="math inline">\(\sqrt{0\{,\}0406 / 5}\)</span>',
+    })
+    erros = _erros_html(book)
+    assert len(erros) == 1 and erros[0].startswith("ruim.html: fórmula com chave escapada")
+
+
+def test_the_rendered_course_has_no_escaped_brace_in_formulas():
+    """Over the real _book/ (Units 1 to 3 and the rest), when it has been rendered; CI runs this check in
+    the build job through ``verificar-links``, which does the same."""
+    book = Path(__file__).resolve().parent.parent / "_book"
+    paginas = sorted((book / "unidades").glob("*.html"))
+    if not paginas:
+        pytest.skip("_book/ not rendered")
+    assert {p.name for p in paginas} >= {"01-variacao.html", "02-graficos-variaveis.html", "03-graficos-atributos.html"}
+    ruins = {p.name: formulas_com_chave_escapada(p.read_text(encoding="utf-8")) for p in paginas}
+    assert not {k: v for k, v in ruins.items() if v}

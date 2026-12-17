@@ -265,7 +265,7 @@ def test_rule_3_text_matches_the_data(dados):
 def test_review_wording():
     assert "sob controle" in TEXTO and "como o turno B da Unidade 1" not in TEXTO
     assert "Para responder, consulte o diário de bordo" in TEXTO and "Ajude a resposta" not in TEXTO
-    assert "um lote por dia útil" in TEXTO and "5 eixos" not in TEXTO.replace("# subgrupos de 5 eixos", "")
+    assert "um lote por dia de produção" in TEXTO and "5 eixos" not in TEXTO.replace("# subgrupos de 5 eixos", "")
     assert "seção 5.3.6" not in TEXTO
     assert r"\hat{\sigma}/\sqrt{n} \approx A_2\bar{R}/3" in TEXTO
     assert "tests/test_u2_simulacao.py" not in TEXTO and "tests/test_u2_texto.py" in TEXTO
