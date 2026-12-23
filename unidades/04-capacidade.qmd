@@ -615,7 +615,7 @@ amostra = {
   const ppm = v => v < 0.05 ? "menos de 0,1" : v >= 100 ? `cerca de ${fmt(cercaValor(v), 0)}` : fmt(v, 1);
   const lado = teo.cpu <= teo.cpl ? "LSE" : "LIE";
   const atende = atendeContrato(teo.cpk, u4_contrato);
-  const nota = !atende && atendeContrato(teo.cp, u4_contrato) ? ", embora o Cp passe desse valor: o problema é a posição da média" : "";
+  const nota = !atende && atendeContrato(teo.cp, u4_contrato) ? ", embora o Cp atinja esse valor (o problema é a posição da média)" : "";
   return md`**Processo (valores verdadeiros):** Cp = **${fmt(teo.cp, 2)}**; Cpu = ${fmt(teo.cpu, 2)}; Cpl = ${fmt(teo.cpl, 2)}; Cpk = **${fmt(teo.cpk, 2)}** (limite mais próximo: ${lado}).  \n**Fora da especificação, modelo normal:** acima do LSE, ${ppm(teo.ppmAcima)} ppm; abaixo do LIE, ${ppm(teo.ppmAbaixo)} ppm; no total, ${ppm(teo.ppmTotal)} ppm.  \n**Contrato (Cpk de pelo menos ${fmt(u4_contrato, 2)}):** ${atende ? "atendido" : "não atendido"}${nota}.  \n**Esta amostra (${sim_k} subgrupos de ${u4_n} eixos):** Cpk estimado com R̄/d₂ = **${fmt(amostra.est.cpk, 2)}**; eixos fora da especificação: ${amostra.fora}.`;
 }
 ```
@@ -682,7 +682,7 @@ Comece pela aba **Leia-me**, que descreve cada aba. Em **Parâmetros** ficam o v
 
 A aba **Capacidade** reúne os resultados da unidade: $\hat{\sigma}$ = $\bar{R}/d_2$ = `{python} mm(lim.sigma, 5)` mm e $s$ = `{python} mm(est.s, 5)` mm; Cp, Cpu, Cpl e Cpk (Cpk = `{python} ix(cap.cpk)`); Pp, Ppu, Ppl e Ppk (Ppk = `{python} ix(perf.cpk)`); a fração acima do LSE e abaixo do LIE, em ppm; o intervalo aproximado do Cpk, de `{python} ix(ic[0])` a `{python} ix(ic[1])`; e a comparação com o contrato. O $z$ da fração em ppm não é arredondado, como no Exemplo 2.
 
-A aba **E se** deixa você digitar uma média e um desvio-padrão (os valores iniciais são os do estudo) e mostra os índices e os ppm, sem mexer nos dados. Digite `{python} mm(NOM)` na média e veja o Cpk ficar igual ao Cp, como no Exemplo 4. A linha "Desvio-padrão máximo para o Cpk do contrato" mostra o desvio-padrão do Exemplo 4(b), arredondado para baixo na quinta casa decimal, para que o valor mostrado atenda ao contrato; volte a média para `{python} mm(lim.centro, 4)` (a média do estudo, com quatro casas), digite esse valor no desvio-padrão, e o Cpk chega a `{python} ix(CONTRATO)`.
+A aba **E se** deixa você digitar uma média e um desvio-padrão (os valores iniciais são os do estudo) e mostra os índices e os ppm, sem mexer nos dados. Digite `{python} mm(NOM)` na média e veja o Cpk ficar igual ao Cp, como no Exemplo 4. A linha "Desvio-padrão máximo para o Cpk do contrato" mostra o desvio-padrão do Exemplo 4(b), arredondado para baixo na quinta casa decimal, para que o valor mostrado atenda ao contrato; volte a média para `{python} mm(lim.centro, 4)` (a média do estudo, com quatro casas), digite esse valor no desvio-padrão, e o Cpk chega a `{python} ix(CONTRATO)`. Perto do valor do contrato, a planilha e a simulação podem discordar: a planilha compara o Cpk sem arredondar com `{python} ix(CONTRATO)`, e a simulação compara o valor arredondado para duas casas, o que aparece na tela.
 
 No Excel em português, as funções correspondentes são `SOMA` (totais), `MÉDIA` (média de cada subgrupo), `MÁXIMO` e `MÍNIMO` (amplitude e Cpk), `ARREDONDAR.PARA.BAIXO` (o desvio-padrão máximo da aba **E se**), `ABS` e `RAIZ` (descentramento e meia-largura do intervalo), `SE`, `OU` e `E` (marcação dos sinais), `CONT.NÚM` e `CONT.SE` (contagens), `DESVPAD.A` (desvio-padrão $s$), `DIST.NORMP.N` (fração em ppm) e `INV.NORMP.N` (o $z$ do intervalo).
 
@@ -696,8 +696,8 @@ import csv
 import math
 import statistics
 
-# fatores para subgrupos de 5 eixos (A2: NIST/SEMATECH, seção
-# 6.3.2.1; d2 e D4 recalculados, o NIST imprime D4 = 2,115)
+# fatores para subgrupos de 5 eixos (A2: NIST/SEMATECH,
+# seção 6.3.2.1; d2 e D4 recalculados: o NIST imprime D4 = 2,115)
 fator_a2, fator_d2, fator_d4 = 0.577, 2.326, 2.114
 # especificação do diâmetro (mm)
 espec_inf, espec_sup, alvo = 24.950, 25.050, 25.000
@@ -911,9 +911,9 @@ e) O certo seria calcular os índices só com os subgrupos `{python} DESL` a `{p
 
 COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico de qualidade**. 2. ed. São Paulo: Atlas, 2005.
 
-MINITAB. **Interpret the key results for Normal Capability Analysis**. [*S. l.*]: Minitab, c2026a. Disponível em: https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/capability-analysis/how-to/capability-analysis/normal-capability-analysis/interpret-the-results/key-results/. Acesso em: 17 dez. 2026.
+MINITAB. **Interpret the key results for normal capability analysis**. [*S. l.*]: Minitab, c2026a. Disponível em: https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/capability-analysis/how-to/capability-analysis/normal-capability-analysis/interpret-the-results/key-results/. Acesso em: 17 dez. 2026.
 
-MINITAB. **Methods and formulas for methods used in Normal Capability Analysis**. [*S. l.*]: Minitab, c2026b. Disponível em: https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/capability-analysis/how-to/capability-analysis/normal-capability-analysis/methods-and-formulas/methods/. Acesso em: 17 dez. 2026.
+MINITAB. **Methods and formulas for methods used in normal capability analysis**. [*S. l.*]: Minitab, c2026b. Disponível em: https://support.minitab.com/en-us/minitab/help-and-how-to/quality-and-process-improvement/capability-analysis/how-to/capability-analysis/normal-capability-analysis/methods-and-formulas/methods/. Acesso em: 17 dez. 2026.
 
 MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
 

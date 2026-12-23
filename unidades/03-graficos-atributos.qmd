@@ -272,7 +272,7 @@ Quando o número de itens inspecionados é sempre o mesmo, há uma alternativa e
 
 ### Fase I: revisando os limites
 
-A distinção entre Fase I e Fase II é a mesma da Unidade 2 (@sec-graficos-variaveis): os limites usados para monitorar precisam vir de um período livre de causas especiais. Como a causa do dia `{python} ESP` foi encontrada e eliminada, Marina retirou esse dia e recalculou: com `{python} br(pr.total_inspecionados, 0)` eixos inspecionados e `{python} pr.total_defeituosos` defeituosos nos `{python} K - 1` dias restantes, $\bar{p}$ = `{python} pp(pr.pbar)`. Nenhum outro dia sai dos novos limites, e esses limites passam a valer para a Fase II (Exemplo 3). Repare que o dia `{python} ESP` sozinho tinha puxado a linha central de `{python} pp(pr.pbar)` para `{python} pp(p25.pbar)`.
+A distinção entre Fase I e Fase II é a mesma da [Unidade 2](#sec-graficos-variaveis): os limites usados para monitorar precisam vir de um período livre de causas especiais. Como a causa do dia `{python} ESP` foi encontrada e eliminada, Marina retirou esse dia e recalculou: com `{python} br(pr.total_inspecionados, 0)` eixos inspecionados e `{python} pr.total_defeituosos` defeituosos nos `{python} K - 1` dias restantes, $\bar{p}$ = `{python} pp(pr.pbar)`. Nenhum outro dia sai dos novos limites, e esses limites passam a valer para a Fase II (Exemplo 3). Repare que o dia `{python} ESP` sozinho tinha puxado a linha central de `{python} pp(pr.pbar)` para `{python} pp(p25.pbar)`.
 
 ### O gráfico c: o número de defeitos
 
@@ -324,9 +324,7 @@ O que fazer quando a aproximação é ruim? Esta unidade não resolve o problema
 2. usar **limites de probabilidade**, calculados diretamente pela distribuição de Poisson (ou da binomial, no gráfico p), com tabelas ou com um programa;
 3. **transformar os dados**, por exemplo com a raiz quadrada da contagem, para deixá-los mais próximos da normal, sabendo que o gráfico passa a ter uma escala diferente da contagem original.
 
-O NIST/SEMATECH (2012, seção 6.3.3.1) descreve as duas últimas saídas para o gráfico c: transformações da contagem e limites de probabilidade, obtidos em tabelas ou por programa.
-
-O NIST/SEMATECH (2012, seção 6.3.3.1) registra também que, quando $\bar{c}$ é menor que 9, o método de 3 desvios-padrão não produz limite inferior, o que se confirma aqui.
+O NIST/SEMATECH (2012, seção 6.3.3.1) descreve as duas últimas saídas para o gráfico c: transformações da contagem e limites de probabilidade, obtidos em tabelas ou por programa. Registra também que, quando $\bar{c}$ é menor que 9, o método de 3 desvios-padrão não produz limite inferior, o que se confirma aqui.
 
 ### Lendo os gráficos de atributos
 
@@ -927,7 +925,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - Na Usinagem Horizonte, o **dia `{python} ESP`** (barras oxidadas) e a **amostra `{python} ESPC`** (pastilha lascada) foram causas especiais; retirados, os limites revisados ficaram em $\bar{p}$ = `{python} pp(pr.pbar)` e $\bar{c}$ = `{python} br(cr.cbar, 2)`.
 - **Estável não quer dizer bom:** um gráfico p sob controle em cerca de `{python} pp(pr.pbar, 0)` mostra um processo previsível que continua perdendo eixos. Reduzir essa fração exige mudar o processo.
 
-**Na próxima unidade**, com o processo estável, a montadora faz outra pergunta: ele é capaz de atender à especificação do diâmetro, e com que folga?
+**Na próxima unidade**, que se passa em junho, com o processo estável, a montadora faz outra pergunta: ele é capaz de atender à especificação do diâmetro, e com que folga?
 
 ## Referências {.unnumbered}
 
@@ -937,4 +935,4 @@ MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hobok
 
 NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 16 dez. 2026.
 
-Para aprofundar os temas desta unidade, veja os capítulos sobre gráficos de controle para atributos de Montgomery (2013) e de Costa, Epprecht e Carpinetti (2005), e a seção 6.3.3 do NIST/SEMATECH (2012).
+Para aprofundar os temas desta unidade, veja a seção 6.3.3 do NIST/SEMATECH (2012) e, como leitura complementar, Montgomery (2013) e Costa, Epprecht e Carpinetti (2005).

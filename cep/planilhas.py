@@ -1150,7 +1150,7 @@ U4_CAP_LINHAS: dict[int, tuple[str, str | None, str]] = {
     41: ("Limite inferior do Cpk", "=B16-B40", "0.0000"),
     42: ("Limite superior do Cpk", "=B16+B40", "0.0000"),
     44: ("Comparação com o contrato", None, ""),
-    45: ("Cp passa do Cpk do contrato? (1 = sim)", "=IF(B13>=CPK_CONTRATO,1,0)", INT),
+    45: ("Cp atinge o Cpk do contrato? (1 = sim)", "=IF(B13>=CPK_CONTRATO,1,0)", INT),
     46: ("Cpk atinge o do contrato? (1 = sim)", "=IF(B16>=CPK_CONTRATO,1,0)", INT),
     47: ("O valor do contrato está dentro do intervalo? (1 = sim)", "=IF(AND(B41<=CPK_CONTRATO,CPK_CONTRATO<=B42),1,0)", INT),
     48: ("Desvio-padrão máximo para o Cpk do contrato, com a média x̿ (mm; arredondado para baixo na 5ª casa)", "=ROUNDDOWN(MIN(LSE-B7,B7-LIE)/(3*CPK_CONTRATO),5)", "0.00000"),

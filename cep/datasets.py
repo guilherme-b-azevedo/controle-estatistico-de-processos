@@ -195,12 +195,12 @@ DATASETS: tuple[Dataset, ...] = (
     ),
     Dataset(
         "u3_defeituosos.csv", 3,
-        "Eixos inspecionados e eixos com defeito superficial, por dia, em 25 dias",
+        "Eixos inspecionados e eixos reprovados na inspeção final, por dia, em 25 dias",
         20270301, u3_defeituosos,
     ),
     Dataset(
         "u3_defeitos.csv", 3,
-        "Número de defeitos superficiais em amostras de 10 eixos, em 30 amostras",
+        "Número de defeitos de superfície em amostras de 10 eixos, em 30 amostras",
         20270302, u3_defeitos,
     ),
     Dataset(

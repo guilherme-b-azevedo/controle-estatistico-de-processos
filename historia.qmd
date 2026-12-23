@@ -14,7 +14,7 @@ A empresa, as pessoas e os dados deste curso são fictícios. Qualquer semelhan�
 
 ## A Usinagem Horizonte
 
-A Usinagem Horizonte é uma pequena metalúrgica que fabrica eixos de aço para uma montadora de implementos agrícolas. Os eixos saem de uma linha de tornos CNC que trabalha em dois turnos, de segunda a sexta-feira: o turno A, das 6h às 14h, e o turno B, das 14h às 22h.
+A Usinagem Horizonte é uma pequena metalúrgica que fabrica eixos de aço para uma montadora de implementos agrícolas. Os eixos saem de uma linha de tornos CNC que trabalha em dois turnos, de segunda a sexta-feira (e, quando a montadora aumenta os pedidos, também em alguns feriados): o turno A, das 6h às 14h, e o turno B, das 14h às 22h.
 
 A característica mais importante do eixo é o diâmetro do trecho onde a montadora encaixa uma bucha. O desenho do cliente pede `{python} br(D.NOMINAL_MM, 3)` mm, com tolerância de ±`{python} br(D.USL_MM - D.NOMINAL_MM, 3)` mm. Ou seja:
 
@@ -32,7 +32,7 @@ O diâmetro é medido com um micrômetro digital de resolução 0,001 mm.
 
 1. **Variação e por que ela importa.** A montadora reclama: algumas buchas não entram nos eixos. Marina mede `{python} D.U1_PER_SHIFT` eixos de cada turno e confirma que não existem dois eixos exatamente iguais. Quanto dessa variação é normal, e quanto não é?
 2. **Gráficos de controle para variáveis.** Marina passa a medir cinco eixos a cada hora e monta seus primeiros gráficos de controle. Numa versão especial do eixo, feita em lotes pequenos, só dá para medir um eixo por lote, e o gráfico precisa ser outro.
-3. **Gráficos de controle para atributos.** Riscos, rebarbas e marcas de ferramenta não se medem com micrômetro: contam-se. A inspeção visual registra quantos eixos saem com defeito a cada dia e quantos defeitos aparecem em amostras de dez eixos.
+3. **Gráficos de controle para atributos.** Riscos, rebarbas e marcas de ferramenta não se medem com micrômetro: contam-se. A inspeção visual registra quantos eixos são reprovados a cada dia e quantos defeitos aparecem em amostras de dez eixos.
 4. **Capacidade do processo.** Depois das melhorias, o processo está estável. A montadora quer saber se ele é capaz de atender à especificação, e com que folga.
 
 ## Os dados
