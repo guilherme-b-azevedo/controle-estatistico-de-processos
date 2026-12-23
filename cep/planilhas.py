@@ -14,7 +14,7 @@ files portable between Excel and LibreOffice Calc, in any language:
 
 openpyxl stores formulas without cached results; Excel and LibreOffice compute
 them when the file is opened. ``tests/test_planilhas.py`` recalculates them and
-compares every result with ``cep.u1``, ``cep.u2`` and ``cep.u3``.
+compares every result with ``cep.u1``, ``cep.u2``, ``cep.u3`` and ``cep.u4``.
 """
 
 from __future__ import annotations
@@ -30,13 +30,14 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.workbook.defined_name import DefinedName
 
 from cep import datasets as D
-from cep import u1, u2, u3
+from cep import u1, u2, u3, u4
 from cep.fmt import br
 
 PLANILHAS_DIR = Path(__file__).resolve().parent.parent / "planilhas"
 U1_ARQUIVO = "u1_variacao.xlsx"
 U2_ARQUIVO = "u2_controle_variaveis.xlsx"
 U3_ARQUIVO = "u3_controle_atributos.xlsx"
+U4_ARQUIVO = "u4_capacidade.xlsx"
 
 CREDITO = "Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA"
 CURSO_URL = "https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/"
@@ -910,7 +911,318 @@ def planilha_u3(dias: list[u3.Dia] | None = None, amostras: list[u3.Amostra] | N
     return wb
 
 
-PLANILHAS = {U1_ARQUIVO: planilha_u1, U2_ARQUIVO: planilha_u2, U3_ARQUIVO: planilha_u3}
+# --- Unit 4 -------------------------------------------------------------------------
+
+# Layout of the Unit 4 sheets. The tests read the cells through these constants.
+U4_EST_CABECALHO, U4_EST_PRIMEIRA = 20, 21  # stability sheet: header row and first subgroup row
+U4_E_SE_MEDIA, U4_E_SE_SIGMA = 3, 4  # "E se" sheet: rows of the two inputs
+U4_NIVEL_PADRAO = 0.95  # confidence level of the interval for Cpk (NIST/SEMATECH 6.1.6)
+# "E se" defaults: the study's mean and sigma on the grid of the page's sliders (cep.u4 and the unit text).
+U4_E_SE_MEDIA_PADRAO, U4_E_SE_SIGMA_PADRAO = 25.0074, 0.01176
+
+# (label, cell name, value, number format, origin text, is an input)
+U4_PARAMETROS = [
+    ("Valor nominal (mm)", "NOMINAL", D.NOMINAL_MM, MM, "Desenho do cliente", True),
+    ("Limite inferior de especificação, LIE (mm)", "LIE", D.LSL_MM, MM, "Desenho do cliente", True),
+    ("Limite superior de especificação, LSE (mm)", "LSE", D.USL_MM, MM, "Desenho do cliente", True),
+    ("Cpk exigido pelo contrato", "CPK_CONTRATO", u4.CPK_CONTRATO, Z,
+     "Exigência do caso da unidade (inventada para o curso); 1,33 é um valor de referência que o Minitab diz ser usado por muitas indústrias", True),
+    ("Nível de confiança do intervalo do Cpk", "NIVEL", U4_NIVEL_PADRAO, "0.00",
+     "NIST/SEMATECH, seção 6.1.6 (aproximação para n ≥ 25)", True),
+    ("A₂ (n = 5)", "K_A2", u2.A2, "0.000", "NIST/SEMATECH, seção 6.3.2.1; recalculado nos testes do curso", False),
+    ("D₃ (n = 5)", "K_D3", u2.D3, "0.000", "NIST/SEMATECH, seção 6.3.2.1", False),
+    ("D₄ (n = 5)", "K_D4", u2.D4, "0.000", f"1 + 3·d₃/d₂ ≈ 2,1145, recalculado nos testes (o NIST imprime {br(u2.D4_NIST, 3)})", False),
+    ("d₂ (n = 5)", "K_D2", u2.D2, "0.000", "Média da amplitude de 5 valores normais padrão; recalculado nos testes do curso", False),
+]
+
+
+def _u4_leia_me(wb: Workbook, k: int) -> None:
+    ws = wb.active
+    ws.title = "Leia-me"
+    linhas = [
+        ("Controle Estatístico de Processos · Unidade 4: Capacidade do processo (Cp e Cpk)", TITULO),
+        ("Planilha de apoio da unidade (sem macros; funciona no Excel e no LibreOffice Calc).", None),
+        ("", None),
+        ("Para que serve", NEGRITO),
+        (("Refazer, com fórmulas visíveis, os cálculos dos Exemplos 1, 2 e 4: verificar a estabilidade do processo com o"
+          " gráfico X̄-R, calcular Cp, Cpu, Cpl, Cpk, Pp e Ppk, estimar a fração fora da especificação em ppm com o modelo"
+          " normal e o intervalo aproximado do Cpk. Os resultados se atualizam quando você muda um dado ou uma célula amarela."), None),
+        ("", None),
+        ("De onde vêm os dados", NEGRITO),
+        ((f"Diâmetro (mm) dos eixos da Usinagem Horizonte, fábrica fictícia do curso: {k} subgrupos de"
+          f" {D.U4_SUBGROUP_SIZE} eixos, um por hora, do estudo de capacidade. Os dados são simulados e são os mesmos do"
+          " arquivo dados/u4_capacidade.csv."), None),
+        ("", None),
+        ("Abas", NEGRITO),
+        (("Parâmetros: valor nominal, limites de especificação, Cpk do contrato, nível de confiança e constantes das tabelas."
+          " As células em amarelo podem ser alteradas; as cinzas são constantes."), None),
+        ("Dados: os diâmetros dos subgrupos (um subgrupo por linha).", None),
+        (("Estabilidade: média e amplitude de cada subgrupo, limites do gráfico X̄-R calculados com todos os subgrupos e dois"
+          " gráficos. Colunas de sinal: Fora X̄ e Fora R (regra 1) e Regra 2, 3 e 4 (sequências, só para X̄). 1 = sinal."
+          " A célula Processo estável? vale 1 quando nenhum subgrupo dá sinal."), None),
+        (("Capacidade: Cp, Cpu, Cpl e Cpk com σ̂ = R̄/d₂ (variação dentro dos subgrupos); Pp, Ppu, Ppl e Ppk com o desvio-padrão"
+          " s de todos os valores; fração fora da especificação em ppm; intervalo aproximado do Cpk; comparação com o contrato."), None),
+        ("E se: digite uma média e um desvio-padrão e veja os índices e os ppm, sem mexer nos dados.", None),
+        ("", None),
+        ("Atenção", NEGRITO),
+        (("Os índices só valem para um processo estável. A planilha calcula os índices mesmo quando a aba Estabilidade mostra"
+          " sinais; leia a célula Processo estável? antes de usá-los. A fração em ppm supõe dados normais."), None),
+        ("", None),
+        ("Experimente", NEGRITO),
+        (("Na aba E se, digite 25,000 na média: o Cpk fica igual ao Cp, como no Exemplo 4. Depois, volte a média para 25,0074 e"
+          " digite no desvio-padrão o valor da linha Desvio-padrão máximo para o Cpk do contrato (arredondado para baixo, para o"
+          " valor mostrado atender ao contrato): o Cpk chega a 1,33, como no Exemplo 4."), None),
+        ("", None),
+        ("Dica", NEGRITO),
+        (("Clique em uma célula calculada para ver a fórmula. No Excel em português, as funções aparecem com os nomes em"
+          " português: SOMA, MÉDIA, MÁXIMO, MÍNIMO, ARREDONDAR.PARA.BAIXO, ABS, RAIZ, SE, OU, E, CONT.NÚM, CONT.SE, DESVPAD.A, DIST.NORMP.N"
+          " e INV.NORMP.N."), None),
+        ("", None),
+        ("Curso", NEGRITO),
+        (CURSO_URL, None),
+        (CREDITO, None),
+        (LICENCA, None),
+    ]
+    for i, (texto, fonte) in enumerate(linhas, start=1):
+        c = ws.cell(i, 1, texto)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        if fonte is not None:
+            c.font = fonte
+    ws.column_dimensions["A"].width = 110
+
+
+def _u4_parametros(wb: Workbook) -> None:
+    ws = wb.create_sheet("Parâmetros")
+    _cabecalho(ws, 1, ["Parâmetro", "Valor", "Nome da célula", "Origem"])
+    for i, (rotulo, nome, valor, fmt, origem, entrada) in enumerate(U4_PARAMETROS, start=2):
+        ws.cell(i, 1, rotulo)
+        c = ws.cell(i, 2, valor)
+        c.number_format = fmt
+        c.fill = ENTRADA_FILL if entrada else CONSTANTE_FILL
+        ws.cell(i, 3, nome)
+        ws.cell(i, 4, origem)
+        wb.defined_names[nome] = DefinedName(nome, attr_text=f"'{ws.title}'!$B${i}")
+    linha_nivel = 2 + [p[1] for p in U4_PARAMETROS].index("NIVEL")
+    validacao = DataValidation(type="decimal", operator="between", formula1="0.5", formula2="0.999", allow_blank=False,
+                               showErrorMessage=True, errorTitle="Valor inválido", error="Informe um número de 0,5 a 0,999.")
+    ws.add_data_validation(validacao)
+    validacao.add(f"B{linha_nivel}")
+    nota = len(U4_PARAMETROS) + 3
+    notas = [
+        (f"Especificação do cliente: {br(D.NOMINAL_MM, 3)} ± {br(D.USL_MM - D.NOMINAL_MM, 3)} mm. Ela vale para cada eixo"
+         " e não entra nos limites de controle."),
+        "As constantes valem para subgrupos de 5 eixos (gráfico X̄-R).",
+        "As outras abas usam estas células pelos nomes da terceira coluna.",
+    ]
+    for j, texto in enumerate(notas):
+        ws.cell(nota + j, 1, texto)
+    _larguras(ws, {"A": 46, "B": 12, "C": 16, "D": 100})
+
+
+def _u4_dados(wb: Workbook, sub: list[u2.Subgrupo]) -> None:
+    ws = wb.create_sheet("Dados")
+    n = D.U4_SUBGROUP_SIZE
+    _cabecalho(ws, 1, ["subgrupo", "data_hora"] + [f"x{j}" for j in range(1, n + 1)])
+    for i, s in enumerate(sub, start=2):
+        ws.cell(i, 1, s.numero)
+        ws.cell(i, 2, s.data_hora)
+        for j, v in enumerate(s.valores):
+            ws.cell(i, 3 + j, v).number_format = MM
+    ws.cell(len(sub) + 3, 1, "x1 a x5: diâmetros (mm) dos cinco eixos do subgrupo, na ordem de produção.")
+    ws.freeze_panes = "A2"
+    _larguras(ws, {"A": 10, "B": 17, "C": 9, "D": 9, "E": 9, "F": 9, "G": 9})
+
+
+def _u4_estabilidade(wb: Workbook, k: int) -> None:
+    ws = wb.create_sheet("Estabilidade")
+    h, p = U4_EST_CABECALHO, U4_EST_PRIMEIRA
+    u = p + k - 1
+    ws.cell(1, 1, "Estabilidade: gráfico X̄-R com limites calculados com todos os subgrupos do estudo (Fase I)").font = NEGRITO
+    ws.cell(2, 1, "Células vermelhas: pontos que dão sinal. Os índices da aba Capacidade só valem se Processo estável? for 1.")
+    col_xb, col_r = f"$C${p}:$C${u}", f"$D${p}:$D${u}"
+    resumo = [
+        ("Subgrupos, k", f"=COUNT(A{p}:A{u})", INT),
+        ("Soma das médias, Σ x̄ᵢ (mm)", f"=SUM({col_xb})", MM4),
+        ("Soma das amplitudes, Σ Rᵢ (mm)", f"=SUM({col_r})", MM),
+        ("Média das médias, x̿ (mm)", "=B4/B3", "0.000000"),
+        ("Amplitude média, R̄ (mm)", "=B5/B3", "0.00000"),
+        ("Desvio-padrão dos eixos, σ̂ = R̄ / d₂ (mm)", "=B7/K_D2", "0.00000"),
+        ("Desvio-padrão das médias, A₂R̄ / 3 (mm)", "=K_A2*B7/3", "0.00000"),
+        ("LSC do gráfico X̄ = x̿ + A₂R̄ (mm)", "=B6+K_A2*B7", MM4),
+        ("LIC do gráfico X̄ = x̿ − A₂R̄ (mm)", "=B6-K_A2*B7", MM4),
+        ("LSC do gráfico R = D₄R̄ (mm)", "=K_D4*B7", MM4),
+        ("LIC do gráfico R = D₃R̄ (mm)", "=K_D3*B7", MM4),
+        ("Subgrupos além dos limites do gráfico X̄ (regra 1)", f"=SUM(L{p}:L{u})", INT),
+        ("Subgrupos além do LSC do gráfico R", f"=SUM(M{p}:M{u})", INT),
+        ("Sinais das regras 2, 3 e 4 (gráfico X̄)", f"=SUM(N{p}:P{u})", INT),
+        ("Processo estável? (1 = nenhum sinal)", "=IF(B14+B15+B16=0,1,0)", INT),
+    ]
+    for i, (rotulo, formula, fmt) in enumerate(resumo, start=3):
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    ws.cell(18, 1, "Os limites usam todos os subgrupos: o estudo é uma Fase I de um único período.")
+    _cabecalho(ws, h, ["Subgrupo", "Data e hora", "X̄ (mm)", "R (mm)", "LC X̄", "LIC X̄", "LSC X̄", "LC R", "LIC R",
+                       "LSC R", "z da média", "Fora X̄ (regra 1)", "Fora R", "Regra 2", "Regra 3", "Regra 4"])
+    ws.row_dimensions[h].height = 32
+    for i in range(p, u + 1):
+        d = i - p + 2  # row in the data sheet
+        ws.cell(i, 1, f"=Dados!A{d}")
+        ws.cell(i, 2, f"=Dados!B{d}")
+        ws.cell(i, 3, f"=AVERAGE(Dados!C{d}:G{d})").number_format = MM4
+        ws.cell(i, 4, f"=MAX(Dados!C{d}:G{d})-MIN(Dados!C{d}:G{d})").number_format = MM
+        ws.cell(i, 5, "=$B$6").number_format = MM4
+        ws.cell(i, 6, "=$B$11").number_format = MM4
+        ws.cell(i, 7, "=$B$10").number_format = MM4
+        ws.cell(i, 8, "=$B$7").number_format = MM4
+        ws.cell(i, 9, "=$B$13").number_format = MM4
+        ws.cell(i, 10, "=$B$12").number_format = MM4
+        ws.cell(i, 11, f"=(C{i}-$B$6)/$B$9").number_format = Z
+        ws.cell(i, 12, f"=IF(OR(C{i}<F{i},C{i}>G{i}),1,0)").number_format = INT
+        ws.cell(i, 13, f"=IF(OR(D{i}<I{i},D{i}>J{i}),1,0)").number_format = INT
+        for col, f in zip((14, 15, 16), _u2_regras_formulas("K", i, p)):
+            ws.cell(i, col, f).number_format = INT
+    _u2_marcar_sinais(ws, f"C{p}:C{u}", f"$L{p}=1")
+    _u2_marcar_sinais(ws, f"D{p}:D{u}", f"$M{p}=1")
+    _u2_marcar_sinais(ws, f"L{p}:P{u}", f"L{p}=1")
+    nota = u + 2
+    ws.cell(nota, 1, ("Regra 2: dois de três pontos além de 2 desvios-padrão, do mesmo lado. Regra 3: quatro de cinco além de 1"
+                      " desvio-padrão, do mesmo lado. Regra 4: oito seguidos do mesmo lado da linha central."))
+    ws.cell(nota + 1, 1, ("O desvio-padrão da média é o da coluna z. O sinal vai para o ponto que completa o padrão, e esse ponto"
+                          " precisa estar além da linha da regra. As regras 2 a 4 valem só para o gráfico X̄."))
+    cats = Reference(ws, min_col=1, min_row=p, max_row=u)
+    for ancora, titulo, colunas, eixo in (
+        ("D2", "Gráfico X̄: média de cada subgrupo", (3, 5, 6, 7), "Média do subgrupo (mm)"),
+        ("K2", "Gráfico R: amplitude de cada subgrupo", (4, 8, 9, 10), "Amplitude (mm)"),
+    ):
+        chart = LineChart()
+        chart.title = titulo
+        chart.x_axis.title = "Subgrupo"
+        chart.y_axis.title = eixo
+        chart.y_axis.number_format = MM
+        for col in colunas:
+            chart.add_data(Reference(ws, min_col=col, min_row=h, max_row=u), titles_from_data=True)
+        chart.set_categories(cats)
+        _u2_linha_grafico(chart, (("595959", None), ("C00000", "dash"), ("C00000", "dash")))
+        chart.height, chart.width = 7.5, 12.5
+        chart.legend.position = "b"
+        _sem_cantos(chart)
+        ws.add_chart(chart, ancora)
+    ws.freeze_panes = f"A{p}"
+    _larguras(ws, {"A": 50, "B": 17, **{c: 11 for c in "CDEFGHIJK"}, "L": 13, "M": 9, "N": 9, "O": 9, "P": 9})
+
+
+# Rows of the capacity sheet: row -> (label, formula, number format); no formula = section heading.
+# The stability sheet holds the subgroup statistics; ``{dados}`` is the range of the 125 diameters.
+U4_CAP_LINHAS: dict[int, tuple[str, str | None, str]] = {
+    4: ("Estimativas", None, ""),
+    5: ("Estabilidade: processo estável? (1 = sim)", "=Estabilidade!B17", INT),
+    6: ("Número de eixos, n", "=COUNT({dados})", INT),
+    7: ("Média geral, x̿ (mm)", "=Estabilidade!B6", "0.000000"),
+    8: ("Amplitude média, R̄ (mm)", "=Estabilidade!B7", "0.00000"),
+    9: ("σ̂ dentro dos subgrupos = R̄ / d₂ (mm)", "=B8/K_D2", "0.00000"),
+    10: ("Desvio-padrão s de todos os valores (mm)", "=_xlfn.STDEV.S({dados})", "0.00000"),
+    12: ("Índices com σ̂ = R̄ / d₂", None, ""),
+    13: ("Cp = (LSE − LIE) / 6σ̂", "=(LSE-LIE)/(6*B9)", Z),
+    14: ("Cpu = (LSE − x̿) / 3σ̂", "=(LSE-B7)/(3*B9)", "0.0000"),
+    15: ("Cpl = (x̿ − LIE) / 3σ̂", "=(B7-LIE)/(3*B9)", "0.0000"),
+    16: ("Cpk = mín(Cpu, Cpl)", "=MIN(B14,B15)", "0.0000"),
+    17: ("k = |centro da especificação − x̿| / (tolerância / 2)", "=ABS((LSE+LIE)/2-B7)/((LSE-LIE)/2)", "0.0000"),
+    18: ("Conferência: Cp (1 − k)", "=B13*(1-B17)", "0.0000"),
+    19: ("Fração da tolerância ocupada por 6σ̂, 1 / Cp", "=1/B13", PCT2),
+    21: ("Fração fora da especificação, modelo normal e σ̂ = R̄ / d₂", None, ""),
+    22: ("z acima do LSE = (LSE − x̿) / σ̂", "=(LSE-B7)/B9", Z),
+    23: ("z abaixo do LIE = (x̿ − LIE) / σ̂", "=(B7-LIE)/B9", Z),
+    24: ("Acima do LSE (ppm)", "=1000000*(1-_xlfn.NORM.S.DIST(B22,TRUE))", "0.00"),
+    25: ("Abaixo do LIE (ppm)", "=1000000*_xlfn.NORM.S.DIST(-B23,TRUE)", "0.00"),
+    26: ("Total (ppm)", "=B24+B25", "0.00"),
+    27: ("Eixos fora esperados entre os n medidos", "=B6*B26/1000000", "0.0000"),
+    28: ("Eixos fora da especificação na amostra", '=COUNTIF({dados},"<"&LIE)+COUNTIF({dados},">"&LSE)', INT),
+    30: ("Índices de desempenho com o desvio-padrão s de todos os valores", None, ""),
+    31: ("Pp = (LSE − LIE) / 6s", "=(LSE-LIE)/(6*B10)", Z),
+    32: ("Ppu = (LSE − x̿) / 3s", "=(LSE-B7)/(3*B10)", "0.0000"),
+    33: ("Ppl = (x̿ − LIE) / 3s", "=(B7-LIE)/(3*B10)", "0.0000"),
+    34: ("Ppk = mín(Ppu, Ppl)", "=MIN(B32,B33)", "0.0000"),
+    35: ("Acima do LSE com s (ppm)", "=1000000*(1-_xlfn.NORM.S.DIST(3*B32,TRUE))", "0.00"),
+    36: ("Abaixo do LIE com s (ppm)", "=1000000*_xlfn.NORM.S.DIST(-3*B33,TRUE)", "0.00"),
+    38: ("Intervalo aproximado do Cpk (NIST/SEMATECH, seção 6.1.6; vale para n ≥ 25)", None, ""),
+    39: ("z do nível de confiança", "=_xlfn.NORM.S.INV((1+NIVEL)/2)", "0.0000"),
+    40: ("Meia-largura = z · √(1/(9n) + Cpk² / (2(n − 1)))", "=B39*SQRT(1/(9*B6)+B16^2/(2*(B6-1)))", "0.0000"),
+    41: ("Limite inferior do Cpk", "=B16-B40", "0.0000"),
+    42: ("Limite superior do Cpk", "=B16+B40", "0.0000"),
+    44: ("Comparação com o contrato", None, ""),
+    45: ("Cp passa do Cpk do contrato? (1 = sim)", "=IF(B13>=CPK_CONTRATO,1,0)", INT),
+    46: ("Cpk atinge o do contrato? (1 = sim)", "=IF(B16>=CPK_CONTRATO,1,0)", INT),
+    47: ("O valor do contrato está dentro do intervalo? (1 = sim)", "=IF(AND(B41<=CPK_CONTRATO,CPK_CONTRATO<=B42),1,0)", INT),
+    48: ("Desvio-padrão máximo para o Cpk do contrato, com a média x̿ (mm; arredondado para baixo na 5ª casa)", "=ROUNDDOWN(MIN(LSE-B7,B7-LIE)/(3*CPK_CONTRATO),5)", "0.00000"),
+}
+
+
+def _u4_capacidade(wb: Workbook, k: int) -> None:
+    ws = wb.create_sheet("Capacidade")
+    n_dados = f"Dados!$C$2:$G${k + 1}"
+    ws.cell(1, 1, "Capacidade: índices com σ̂ = R̄/d₂ (Cp, Cpk) e com o desvio-padrão de todos os valores (Pp, Ppk)").font = NEGRITO
+    ws.cell(2, 1, "Só valem se o processo for estável (aba Estabilidade) e, para os ppm, se os dados forem normais.")
+    for i, (rotulo, formula, fmt) in U4_CAP_LINHAS.items():
+        ws.cell(i, 1, rotulo)
+        if formula is not None:
+            ws.cell(i, 2, formula.replace("{dados}", n_dados)).number_format = fmt
+        else:
+            ws.cell(i, 1).font = NEGRITO
+    _larguras(ws, {"A": 62, "B": 14})
+
+
+def _u4_e_se(wb: Workbook) -> None:
+    ws = wb.create_sheet("E se")
+    ws.cell(1, 1, "E se: índices de um processo normal com a média e o desvio-padrão que você digitar").font = NEGRITO
+    ws.cell(2, 1, "Células amarelas: entradas. Os valores iniciais são os do estudo de junho (média e σ̂ = R̄/d₂), com 4 e 5 casas.")
+    entradas = [
+        (U4_E_SE_MEDIA, "Média do processo, μ (mm)", U4_E_SE_MEDIA_PADRAO, MM4),
+        (U4_E_SE_SIGMA, "Desvio-padrão do processo, σ (mm)", U4_E_SE_SIGMA_PADRAO, "0.00000"),
+    ]
+    for i, rotulo, valor, fmt in entradas:
+        ws.cell(i, 1, rotulo)
+        c = ws.cell(i, 2, valor)
+        c.number_format = fmt
+        c.fill = ENTRADA_FILL
+    validacao = DataValidation(type="decimal", operator="greaterThan", formula1="0", allow_blank=False,
+                               showErrorMessage=True, errorTitle="Valor inválido",
+                               error="O desvio-padrão deve ser maior que zero.")
+    ws.add_data_validation(validacao)
+    validacao.add(f"B{U4_E_SE_SIGMA}")
+    saidas = [
+        (6, "Cp", "=(LSE-LIE)/(6*B4)", Z),
+        (7, "Cpu", "=(LSE-B3)/(3*B4)", "0.0000"),
+        (8, "Cpl", "=(B3-LIE)/(3*B4)", "0.0000"),
+        (9, "Cpk", "=MIN(B7,B8)", "0.0000"),
+        (10, "z acima do LSE", "=(LSE-B3)/B4", Z),
+        (11, "z abaixo do LIE", "=(B3-LIE)/B4", Z),
+        (12, "Acima do LSE (ppm)", "=1000000*(1-_xlfn.NORM.S.DIST(B10,TRUE))", "0.00"),
+        (13, "Abaixo do LIE (ppm)", "=1000000*_xlfn.NORM.S.DIST(-B11,TRUE)", "0.00"),
+        (14, "Total (ppm)", "=B12+B13", "0.00"),
+        (15, "Fração da tolerância ocupada por 6σ, 1 / Cp", "=1/B6", PCT2),
+        (16, "Desvio-padrão máximo para o Cpk do contrato, com esta média (mm; arredondado para baixo na 5ª casa)", "=ROUNDDOWN(MIN(LSE-B3,B3-LIE)/(3*CPK_CONTRATO),5)", "0.00000"),
+        (17, "Cpk atinge o do contrato? (1 = sim)", "=IF(B9>=CPK_CONTRATO,1,0)", INT),
+    ]
+    for i, rotulo, formula, fmt in saidas:
+        ws.cell(i, 1, rotulo)
+        ws.cell(i, 2, formula).number_format = fmt
+    _larguras(ws, {"A": 58, "B": 14})
+
+
+def planilha_u4(sub: list[u2.Subgrupo] | None = None) -> Workbook:
+    """Unit 4 workbook: data, X-bar/R stability check, capacity indices, performance indices, ppm, "E se"."""
+    sub = u4.carregar() if sub is None else sub
+    wb = Workbook()
+    _u4_leia_me(wb, len(sub))
+    _u4_parametros(wb)
+    _u4_dados(wb, sub)
+    _u4_estabilidade(wb, len(sub))
+    _u4_capacidade(wb, len(sub))
+    _u4_e_se(wb)
+    return wb
+
+
+PLANILHAS = {U1_ARQUIVO: planilha_u1, U2_ARQUIVO: planilha_u2, U3_ARQUIVO: planilha_u3, U4_ARQUIVO: planilha_u4}
 
 
 def write_all(out_dir: Path = PLANILHAS_DIR) -> list[Path]:
