@@ -9,7 +9,7 @@ Curso gratuito e aberto sobre controle estatístico de processos (CEP): como sep
 - **Leia o curso:** <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/>
 - **Baixe o PDF:** <https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/controle-estatistico-de-processos.pdf>
 
-> **Versão piloto em construção.** As Unidades 1 a 4 já estão disponíveis; o curso ainda está em fase piloto.
+> **Primeira edição completa.** As quatro unidades estão publicadas. Os números do texto são calculados por código e conferidos por testes automáticos; o conteúdo ainda não passou pela revisão de um especialista externo. Correções e sugestões são bem-vindas: veja [Erros e sugestões](#erros-e-sugestões).
 
 ## Unidades
 
@@ -23,6 +23,8 @@ Cada unidade traz objetivos de aprendizagem, texto com exemplos resolvidos, uma 
 ## Para quem é
 
 Estudantes de engenharia e de cursos técnicos da área industrial, e profissionais de produção e de qualidade que querem entender, ou rever, o que está por trás dos gráficos de controle.
+
+Carga horária estimada: 16 horas (4 por unidade).
 
 ## Os dados
 
@@ -42,12 +44,14 @@ uv run quarto render       # gera o site e o PDF em _book/
 uv run verificar-links     # confere os links do site e do PDF gerados (--online: acessa cada URL)
 ```
 
-A cada envio para a branch `main`, uma GitHub Action roda os testes (inclusive o recálculo das planilhas no LibreOffice Calc), gera o site e o PDF, confere os links e publica tudo no GitHub Pages; depois da publicação, acessa cada link do site e do PDF publicados.
+A cada envio para a branch `main`, uma GitHub Action roda os testes (inclusive o recálculo das planilhas no LibreOffice Calc), gera o site e o PDF, confere os links e publica tudo no GitHub Pages; depois da publicação, acessa cada link do site e do PDF publicados. Nos *pull requests*, a mesma Action roda os testes, gera o site e o PDF e confere os links, sem publicar nada.
 
 ## Estrutura
 
 | Caminho | O que é |
 |---|---|
+| `_quarto.yml` | Configuração do livro (capítulos, site e PDF) |
+| `_extensions/online/` | Extensão do Quarto (atalho `online`) que gera, no PDF, links para o site publicado |
 | `index.qmd` | Página inicial do curso |
 | `historia.qmd` | A fábrica, as pessoas e os dados |
 | `unidades/` | Uma página por unidade |
@@ -55,10 +59,26 @@ A cada envio para a branch `main`, uma GitHub Action roda os testes (inclusive o
 | `planilhas/` | Planilhas das unidades (.xlsx), geradas por `cep/planilhas.py` |
 | `cep/` | Código Python: gerador de dados, planilhas, cálculos das unidades e formatação de números |
 | `tests/` | Testes do código e dos dados |
+| `LICENCA-TEXTO.md` | Licença do texto e sugestão de crédito |
+| `.github/workflows/publish.yml` | GitHub Action: testes, geração do site e do PDF, conferência de links e publicação |
 
 ## Créditos
 
 Curadoria e revisão técnica: **Guilherme B. Azevedo** · conteúdo produzido com apoio de IA.
+
+O texto, os dados simulados, as planilhas, as simulações e o código foram produzidos com apoio de ferramentas de inteligência artificial, com curadoria e revisão técnica de Guilherme B. Azevedo. Os números do texto são calculados por código a cada nova versão, e os testes automáticos conferem os dados, as planilhas e os cálculos de cada unidade.
+
+## Como citar
+
+Formato ABNT (NBR 6023):
+
+> CONTROLE estatístico de processos. Engenharia com Dados, Curso 1. Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA. 1. ed. [*S. l.*: *s. n.*], 2026. Disponível em: https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/. Acesso em: (data do seu acesso).
+
+Para reutilizar ou adaptar o material, use a sugestão de crédito de [`LICENCA-TEXTO.md`](LICENCA-TEXTO.md).
+
+## Erros e sugestões
+
+Encontrou um erro, um número estranho ou um trecho confuso? Abra uma [*issue*](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues) indicando a unidade e a seção. Como os números do texto vêm do código, correções de cálculo são feitas em `cep/` e conferidas com `uv run pytest`; propostas de mudança também podem chegar como *pull request*.
 
 ## Licenças
 
