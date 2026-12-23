@@ -110,3 +110,14 @@ def test_rendered_pdf_has_no_literal_dollar_sign_and_no_missing_glyph():
     texto = subprocess.run([pdftotext, str(pdf), "-"], check=True, capture_output=True, text=True, timeout=120).stdout
     ruins = [texto[max(0, m.start() - 25): m.end() + 25].replace("\n", " ") for m in re.finditer(r"\$|\ufffd", texto)]
     assert not ruins, ruins[:8]
+
+
+def test_the_book_author_carries_the_exact_credit_line_and_no_pilot_notice_is_left():
+    from cep.planilhas import CREDITO
+
+    quarto = (RAIZ / "_quarto.yml").read_text(encoding="utf-8")
+    assert f'author: "{CREDITO}"' in quarto
+    for nome in ("README.md", "index.qmd"):
+        texto = (RAIZ / nome).read_text(encoding="utf-8")
+        assert CREDITO.replace("Guilherme B. Azevedo", "**Guilherme B. Azevedo**") in texto, nome
+        assert "piloto" not in texto.lower(), nome

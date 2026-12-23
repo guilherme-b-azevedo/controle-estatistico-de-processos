@@ -502,7 +502,7 @@ def test_simulation_starting_values_show_the_numbers_of_the_text(est):
 
 def test_simulation_wording_edge_cases():
     assert "Sortear outras amostras" in TEXTO and "reduce: v => v + 1" in TEXTO
-    assert "limite mais próximo" in TEXTO and "menos de 0,1" in TEXTO and "embora o Cp passe desse valor" in TEXTO
+    assert "limite mais próximo" in TEXTO and "menos de 0,1" in TEXTO and "embora o Cp atinja esse valor (o problema é a posição da média)" in TEXTO
     assert "embora o Cpk verdadeiro esteja abaixo desse valor" in TEXTO
     assert "d3.randomNormal.source(d3.randomLcg(semente))" in TEXTO
 

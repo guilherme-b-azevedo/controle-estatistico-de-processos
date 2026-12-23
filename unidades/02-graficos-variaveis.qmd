@@ -133,7 +133,7 @@ A lógica é a do teste de uma hipótese. Enquanto só atuam causas comuns, quas
 
 ### Subgrupos racionais
 
-Depois da reclamação, Marina combinou uma rotina com a linha: **a cada hora, o operador separa cinco eixos produzidos em sequência no mesmo torno e mede o diâmetro de cada um.** Cada conjunto de cinco eixos é um **subgrupo**. Os dados desta unidade cobrem `{python} K` subgrupos, de `{python} quando(sub[0])` a `{python} quando(sub[-1])`.
+Depois da reclamação, Marina combinou uma rotina com a linha: **a cada hora, o operador separa cinco eixos produzidos em sequência no mesmo torno e mede o diâmetro de cada um.** Cada conjunto de cinco eixos é um **subgrupo**. Os dados desta unidade cobrem `{python} K` subgrupos, de `{python} quando(sub[0])`, a `{python} quando(sub[-1])`.
 
 Por que cinco eixos *consecutivos*, e não cinco eixos espalhados ao longo da hora? Porque o gráfico separa a variação em dois componentes (@fig-u2-subgrupos):
 
@@ -199,7 +199,7 @@ Com $n \le 6$, $D_3$ = 0: o limite inferior do gráfico R fica em zero, porque u
 A amplitude de cada subgrupo mede só a variação *dentro* dele, isto é, as causas comuns de curto prazo. O desvio-padrão calculado com todos os eixos juntos mistura essa variação com a variação *entre* subgrupos, inclusive a provocada por causas especiais. Limites calculados assim ficam largos demais justamente quando o processo muda. Nos `{python} BASE * n` eixos dos `{python} BASE` primeiros subgrupos, um período estável, as duas estimativas quase coincidem: $\bar{R}/d_2$ = `{python} mm(fase1.sigma, 4)` mm e $s$ = `{python} mm(s_base, 4)` mm. Com os `{python} K * n` eixos dos `{python} K` subgrupos, que incluem a mudança descrita adiante, $s$ sobe para `{python} mm(s_todos, 4)` mm.
 :::
 
-Marina calculou os limites com os `{python} BASE` primeiros subgrupos, coletados de `{python} quando(sub[0])` a `{python} quando(sub[BASE - 1])` (o cálculo completo está no Exemplo 1). O resultado:
+Marina calculou os limites com os `{python} BASE` primeiros subgrupos, coletados de `{python} quando(sub[0])`, a `{python} quando(sub[BASE - 1])` (o cálculo completo está no Exemplo 1). O resultado:
 
 - gráfico X̄: LC = `{python} mm(fase1.centro, 4)` mm, LIC = `{python} mm(fase1.lic, 4)` mm e LSC = `{python} mm(fase1.lsc, 4)` mm;
 - gráfico R: LC = `{python} mm(fase1.rbar, 4)` mm, LIC = `{python} mm(fase1.lic_r, 0)` e LSC = `{python} mm(fase1.lsc_r, 4)` mm.
@@ -828,4 +828,4 @@ NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Ins
 
 SHEWHART, W. A. **Economic control of quality of manufactured product**. New York: D. Van Nostrand, 1931.
 
-Para aprofundar os temas desta unidade, veja os capítulos sobre gráficos de controle para variáveis de Montgomery (2013) e de Costa, Epprecht e Carpinetti (2005), e a seção 6.3 do NIST/SEMATECH (2012).
+Para aprofundar os temas desta unidade, veja a seção 6.3 do NIST/SEMATECH (2012) e, como leitura complementar, Montgomery (2013) e Costa, Epprecht e Carpinetti (2005).
