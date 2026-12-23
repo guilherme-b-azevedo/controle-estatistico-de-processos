@@ -925,7 +925,7 @@ Os três dias ficam dentro dos seus limites. O dia `{python} AUTO2[1]` tem a mai
 - Na Usinagem Horizonte, o **dia `{python} ESP`** (barras oxidadas) e a **amostra `{python} ESPC`** (pastilha lascada) foram causas especiais; retirados, os limites revisados ficaram em $\bar{p}$ = `{python} pp(pr.pbar)` e $\bar{c}$ = `{python} br(cr.cbar, 2)`.
 - **Estável não quer dizer bom:** um gráfico p sob controle em cerca de `{python} pp(pr.pbar, 0)` mostra um processo previsível que continua perdendo eixos. Reduzir essa fração exige mudar o processo.
 
-**Na próxima unidade**, que se passa em junho, com o processo estável, a montadora faz outra pergunta: ele é capaz de atender à especificação do diâmetro, e com que folga?
+**Na próxima unidade**, que se passa no começo de junho, com o processo estável, a montadora faz outra pergunta: ele é capaz de atender à especificação do diâmetro, e com que folga?
 
 ## Referências {.unnumbered}
 

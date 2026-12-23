@@ -6,7 +6,11 @@ O curso é gratuito e aberto. Tudo se passa em uma fábrica fictícia que usina 
 
 ::: {.callout-note}
 ## Primeira edição
-Esta é a primeira edição completa do curso, com as quatro unidades. Os números do texto são calculados por código e conferidos por testes automáticos, mas o conteúdo ainda não passou pela revisão de um especialista externo. Encontrou um erro ou tem uma sugestão? Registre-a na [página de *issues* do repositório](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues).
+Esta é a primeira edição completa do curso, com as quatro unidades. Os números do texto são calculados por código e conferidos por testes automáticos, mas o conteúdo ainda não passou pela revisão de um especialista externo. Encontrou um erro ou tem uma sugestão? Registre na [página de *issues* do repositório](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues).
+
+::: {.content-visible unless-format="html"}
+Endereço: <https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues>
+:::
 :::
 
 ## Para quem é

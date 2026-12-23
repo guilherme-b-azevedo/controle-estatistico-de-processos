@@ -32,7 +32,7 @@ Os dados são simulados, com sementes fixas, e ficam na pasta [`dados/`](dados/)
 
 ## Como rodar o projeto
 
-Você vai precisar do [uv](https://docs.astral.sh/uv/) e do [Quarto](https://quarto.org/) (para gerar o PDF, também do TinyTeX: `quarto install tinytex`).
+Você vai precisar do [uv](https://docs.astral.sh/uv/) e do [Quarto](https://quarto.org/) (versão 1.11.9, a usada na Action; para gerar o PDF, também do TinyTeX: `quarto install tinytex`).
 
 ```bash
 uv sync --group site       # instala as dependências
@@ -72,13 +72,13 @@ O texto, os dados simulados, as planilhas, as simulações e o código foram pro
 
 Formato ABNT (NBR 6023):
 
-> CONTROLE estatístico de processos. Engenharia com Dados, Curso 1. Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA. 1. ed. [*S. l.*: *s. n.*], 2026. Disponível em: https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/. Acesso em: (data do seu acesso).
+> CONTROLE estatístico de processos. Curadoria e revisão técnica: Guilherme B. Azevedo · conteúdo produzido com apoio de IA. 1. ed. [*S. l.*: *s. n.*], 2026. (Engenharia com Dados, 1). Disponível em: https://guilherme-b-azevedo.github.io/controle-estatistico-de-processos/. Acesso em: (data do seu acesso).
 
 Para reutilizar ou adaptar o material, use a sugestão de crédito de [`LICENCA-TEXTO.md`](LICENCA-TEXTO.md).
 
 ## Erros e sugestões
 
-Encontrou um erro, um número estranho ou um trecho confuso? Abra uma [*issue*](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues) indicando a unidade e a seção. Como os números do texto vêm do código, correções de cálculo são feitas em `cep/` e conferidas com `uv run pytest`; propostas de mudança também podem chegar como *pull request*.
+Encontrou um erro, um número estranho ou um trecho confuso? Abra uma [*issue*](https://github.com/guilherme-b-azevedo/controle-estatistico-de-processos/issues) indicando a unidade e a seção. Como os números do texto vêm do código, correções de cálculo são feitas no código Python (`cep/` e as células dos arquivos `.qmd`) e conferidas com `uv run pytest`; propostas de mudança também podem chegar como *pull request*.
 
 ## Licenças
 
