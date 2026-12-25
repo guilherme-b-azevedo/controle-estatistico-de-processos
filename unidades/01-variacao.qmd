@@ -609,7 +609,7 @@ COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico d
 
 MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
 
-NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 11 dez. 2026.
+NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 25 dez. 2026.
 
 O'CONNOR, J. J.; ROBERTSON, E. F. **Walter Andrew Shewhart**. St Andrews: MacTutor History of Mathematics Archive, University of St Andrews, 2006. Disponível em: https://mathshistory.st-andrews.ac.uk/Biographies/Shewhart/. Acesso em: 13 dez. 2026.
 

@@ -32,3 +32,26 @@ mjx-container[display="true"] {
   overflow-x: auto;
   overflow-y: hidden;
 }
+
+/* Cover: the credit line breaks between its two phrases (spans from _extensions/creditos), and the
+   edition goes below it when the two do not fit side by side. The "·" stays in the text for copying
+   and for screen readers; on screen the line break takes its place. */
+#title-block-header.quarto-title-block.default .quarto-title-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em 3em;
+}
+.credito-parte {
+  display: block;
+}
+.credito-nome {
+  white-space: nowrap;
+}
+.credito-sep {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}

@@ -933,6 +933,6 @@ COSTA, A. F. B.; EPPRECHT, E. K.; CARPINETTI, L. C. R. **Controle estatístico d
 
 MONTGOMERY, D. C. **Introduction to statistical quality control**. 7th ed. Hoboken: John Wiley & Sons, 2013.
 
-NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 16 dez. 2026.
+NIST/SEMATECH. **e-Handbook of statistical methods**. Gaithersburg: National Institute of Standards and Technology, 2012. Disponível em: https://www.itl.nist.gov/div898/handbook/. Acesso em: 25 dez. 2026.
 
 Para aprofundar os temas desta unidade, veja a seção 6.3.3 do NIST/SEMATECH (2012) e, como leitura complementar, Montgomery (2013) e Costa, Epprecht e Carpinetti (2005).
