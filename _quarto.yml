@@ -35,6 +35,9 @@ book:
         - unidades/03-graficos-atributos.qmd
         - unidades/04-capacidade.qmd
 
+filters:
+  - creditos
+
 execute:
   echo: false
   warning: false

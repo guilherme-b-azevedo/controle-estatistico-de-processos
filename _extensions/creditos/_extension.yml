@@ -1,0 +1,7 @@
+title: Créditos
+author: Engenharia com Dados
+version: 1.0.0
+quarto-required: ">=1.4.0"
+contributes:
+  filters:
+    - creditos.lua
